@@ -1,80 +1,74 @@
-# Session
+# phputil/session
 
-PHP's session in a object-oriented version.
+> 💡 A better session abstraction for PHP
 
-Main files: 
-* Interface [phputil\Session](https://github.com/thiagodp/session/blob/master/lib/Session.php)
-* Class [phputil\FileBasedSession](https://github.com/thiagodp/session/blob/master/lib/FileBasedSession.php)
+Features:
+- **Transport independent**: use cookies, JWT or whatever you want to transport a session id.
+- **Storage independent**: use files or databases easily.
+- **Extensible**: you can adapt to fit your needs.
+- **Tiny**: all _Transport_ and _Storage_ implementations are in their own PHP packages - **only download what you need**.
+- **Unit tested**, 100% coverage.
 
-This project uses [semantic versioning](http://semver.org/).
 
-### Installation
+## Install
 
-```command
+It requires [PHP 8.0+](https://php.net) and [Composer](https://getcomposer.org)
+
+```bash
 composer require phputil/session
 ```
 
+👉 Then install at least one _Transport_ and one _Storage_.
+
+### Extensions
+
+- Transport:
+    - [phputil/session-cookie]() - Cookie-based transport that uses native PHP cookie functions.
+    - [phputil/session-cookie-router]() - Cookie-based transport that uses [phputil/router](https://github.com/thiagodp/router).
+- Storage:
+    - [phputil/session-file]() - File-based storage that uses native PHP functions.
+    - [phputil/session-sqlite]() - PDO-based SQLite storage.
+    - [phputil/session-mysql]() - PDO-based MySQL storage.
+
+
+## Usage
+
 ### Example 1
 
-Setting and getting a value from the session.
+_Cookie-based transport, File-based storage, both using native PHP functions._
 
-```php
-$session = new phputil\FileBasedSession();
-$session->start();
-
-$session->put( 'user_name', $_POST[ 'user_name' ] ); // Set a value in the session
-echo 'Hello, ', $session->get( 'user_name' ); // Get a value from the session
+```bash
+composer require phputil/session phputil/session-cookie phputil/session-file
 ```
 
-### Example 2
-
-Setting session cookie name and cookie duration.
-
 ```php
-$session = new phputil\FileBasedSession();
-$session->setName( 'myapp' ); // (optional) "PHPSESSID" session cookie key becomes "myapp"
-$session->setCookieParams( $lastOneDay = 60 * 60 * 24 ); // (optional) cookie will last one day
-$session->start();
+require_once 'vendor/autoload.php';
+
+use phputil\session\Session;
+use phputil\session-cookie\CookieBasedTransport;
+use phputil\session-file\FileBasedStorage;
+
+$session = new Session( new CookieBasedTransport(), new FileBasedStorage() );
+
+$sessionExists = $session->load(); // Or use load( true ) for creating a new one if it does not exist
+if ( ! $sessionExists ) {
+    $session->create();
+    $session->setItem( 'ui-theme', 'light' );
+    $session->setItem( 'user-is-logged-in', false );
+}
+
+$uiTheme = $session->getItem( 'ui-theme' );
+$userIsLoggedIn = $session->getItem( 'user-is-logged-in' );
+// ...
+
+// Session will close and save automatically
 ```
 
-### Example 3
+## API
 
-Swapping between sessions.
+> TO-DO
 
-```php
-$session = new phputil\FileBasedSession();
 
-$session->start();
-$savedId = $session->id();
-$session->close();
+## License
 
-// Opening another session
-$session->id( $_GET[ 'another_id' ] );
-$session->start(); // starts the session with id "another_id"
-...
-$session->close();
-
-// Restoring the session with "savedId"
-$session->id( $savedId );
-$session->start();
-```
-
-### Example 4
-
-Regenerating the session id.
-
-```php
-$session = new phputil\FileBasedSession();
-$session->start();
-$session->regenerateId( true ); // true means delete the old file
-```
-
-### Example 5
-
-Destroying the session.
-
-```php
-$session = new phputil\FileBasedSession();
-$session->start();
-$session->destroy();
-```
+[LGPL-3](LICESE) ©️ [Thiago Delgado Pinto](https://github.com/thiagodp)
