@@ -4,24 +4,23 @@ namespace phputil\session;
 class Session {
 
     private ?string $currentId = null;
-    private IdGenerator $idGenerator;
+    private SessionIdGenerator $idGenerator;
 
     public function __construct(
         private Transport $transport,
         private Storage $storage,
-        ?IdGenerator $idGenerator = null
+        ?SessionIdGenerator $idGenerator = null
     ) {
         if ( $idGenerator === null ) {
-            $this->idGenerator = new DefaultIdGenerator();
+            $this->idGenerator = new DefaultSessionIdGenerator();
         } else {
             $this->idGenerator = $idGenerator;
         }
     }
 
-    public function getIdGenerator(): IdGenerator {
+    public function getIdGenerator(): SessionIdGenerator {
         return $this->idGenerator;
     }
-
 
     public function getTransport(): Transport {
         return $this->transport;
@@ -34,7 +33,6 @@ class Session {
     public function getCurrentId(): ?string {
         return $this->currentId;
     }
-
 
     protected function ensureSession(): Session {
         if ( $this->currentId === null ) {
@@ -63,9 +61,9 @@ class Session {
     // Storage-like behavior
     //
 
-    public function create(): Session {
+    public function create( ?int $expirationTime = null ): Session {
         $this->currentId = $this->getIdGenerator()->generate();
-        $this->getStorage()->createSession( $this->currentId, time() );
+        $this->getStorage()->createSession( $this->currentId, time(), $expirationTime );
         return $this;
     }
 
@@ -76,7 +74,10 @@ class Session {
 
     public function setItem( string $key, mixed $value ): Session {
         $this->storageForSession()->setItem(
-            $this->currentId, $key, $value );
+            $this->currentId,
+            $key,
+            $value
+        );
         return $this;
     }
 
@@ -101,9 +102,8 @@ class Session {
         return $this->storageForSession()->clearItems( $this->currentId );
     }
 
-    public function copyItems( string $fromSessionId ): Session {
-        $this->storageForSession()->copyItems( $fromSessionId, $this->currentId );
-        return $this;
+    public function copyItems( string $fromSessionId ): bool {
+        return $this->storageForSession()->copyItems( $fromSessionId, $this->currentId );
     }
 
     public function getUpdateTime(): int {
@@ -114,6 +114,22 @@ class Session {
         return $this->storageForSession()->getCreationTime( $this->currentId );
     }
 
+    public function getExpirationTime(): int {
+        return $this->storageForSession()->getExpirationTime( $this->currentId );
+    }
+
+    public function isExpired( ?int $currentTime = null ): bool {
+        return $this->storageForSession()->isExpired( $this->currentId, $currentTime );
+    }
+
+    public function postponeExpirationTime( int $seconds ): Session {
+        $this->storageForSession()->postponeExpirationTime( $this->currentId, $seconds );
+        return $this;
+    }
+
+    public function removeAllExpiredSessions( ?int $currentTime = null ): int {
+        return $this->storageForSession()->removeAllExpiredSessions( $currentTime );
+    }
 }
 
 ?>

@@ -1,51 +1,59 @@
 <?php
-
-/*
-
-==========
-session
-----------
-id
-created_at
-----------
-
-============
-session_data
-------------
-session_id
-key
-value
-updated_at
-------------
-
-*/
-
 namespace phputil\session;
+
+const NEVER_EXPIRES = PHP_INT_MAX;
 
 interface Storage {
 
-    public function createSession( string $sessionId, int $creationTime ): Storage;
+    //
+    // Session
+    //
 
-    public function removeSession( string $sessionId ): Storage;
+    public function createSession( string $sid, ?int $creationTime = null, ?int $expirationTime = null ): Storage;
 
-    public function existSession( string $sessionId ): bool;
+    public function removeSession( string $sid ): bool;
 
-    public function setItem( string $sessionId, string $key, mixed $value ): Storage;
+    public function hasSession( string $sid ): bool;
 
-    public function getItem( string $sessionId, string $key ): mixed;
+    public function sessionCount(): int;
 
-    public function removeItem( string $sessionId, string $key ): bool;
+    public function removeAllSessions(): int;
 
-    public function setItems( string $sessionId, array $map ): Storage;
+    //
+    // Items
+    //
 
-    public function getItems( string $sessionId ): array;
+    public function setItem( string $sid, string $key, mixed $value ): Storage;
 
-    public function clearItems( string $sessionId ): bool;
+    public function getItem( string $sid, string $key ): mixed;
 
-    public function copyItems( string $fromSessionId, string $toSessionId ): Storage;
+    public function removeItem( string $sid, string $key ): bool;
 
-    public function getUpdateTime( string $sessionId ): int;
+    public function setItems( string $sid, array $map ): Storage;
 
-    public function getCreationTime( string $sessionId ): int;
+    public function getItems( string $sid ): array;
 
+    public function clearItems( string $sid ): bool;
+
+    public function copyItems( string $fromSID, string $toSID ): bool;
+
+    //
+    // Metadata
+    //
+
+    public function getUpdateTime( string $sid ): int;
+
+    public function getCreationTime( string $sid ): int;
+
+    public function getExpirationTime( string $sid ): int;
+
+    //
+    // Expiration
+    //
+
+    public function isExpired( string $sid, ?int $currentTime = null ): bool;
+
+    public function postponeExpirationTime( string $sid, int $seconds ): bool;
+
+    public function removeAllExpiredSessions( ?int $currentTime = null ): int;
 }

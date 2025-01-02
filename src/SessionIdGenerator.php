@@ -1,7 +1,7 @@
 <?php
 namespace phputil\session;
 
-interface IdGenerator {
+interface SessionIdGenerator {
 
     /**
      * Returns a new session id.

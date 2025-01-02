@@ -24,7 +24,8 @@
 			[
 				"src/",
 				"src/generator",
-				"src/storage"
+				"src/storage",
+				"src/storage/schema"
 			]
 		}
 	},

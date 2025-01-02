@@ -2,11 +2,11 @@
 namespace phputil\session;
 
 /**
- * Generates a session id using PHP's native functions.
+ * Generates a Session Id using PHP's native functions.
  *
  * @author Thiago Delgado Pinto
  */
-class DefaultIdGenerator implements IdGenerator {
+class DefaultSessionIdGenerator implements SessionIdGenerator {
 
     private int $lengthInCharacters;
     private int $sizeInBytes;
@@ -25,7 +25,7 @@ class DefaultIdGenerator implements IdGenerator {
     public function generate(): string {
         $content = bin2hex( random_bytes( $this->sizeInBytes ) );
         $length = strlen( $content );
-        if (  $length > $this->lengthInCharacters ) {
+        if ( $length > $this->lengthInCharacters ) {
             return substr( $content, 0, $this->lengthInCharacters );
         }
         return $content;

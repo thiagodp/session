@@ -2,6 +2,7 @@
 use Kahlan\Plugin\Double;
 use phputil\session\InMemoryStorage;
 use phputil\session\Session;
+use const phputil\session\NEVER_EXPIRES;
 
 function createTransport() {
     return Double::instance( [ 'implements' => 'phputil\session\Transport' ] );
@@ -12,7 +13,7 @@ function createStorage() {
 }
 
 function createIdGenerator() {
-    return Double::instance( [ 'implements' => 'phputil\session\IdGenerator' ] );
+    return Double::instance( [ 'implements' => 'phputil\session\SessionIdGenerator' ] );
 }
 
 function sessionWithDoubles() {
@@ -61,7 +62,7 @@ describe( 'Session', function() {
         $session->create();
         $id = $session->getCurrentId();
         $session->remove();
-        expect( $session->getStorage()->existSession( $id ) )->toBeFalsy();
+        expect( $session->getStorage()->hasSession( $id ) )->toBeFalsy();
     } );
 
 
@@ -185,12 +186,26 @@ describe( 'Session', function() {
         $session2->create();
         $toId = $session2->getCurrentId();
 
-        $session2->copyItems( $fromId );
-
+        $ok = $session2->copyItems( $fromId );
+        expect( $ok )->toBeTruthy();
         expect( $session2->getItem( 'foo' ) )->toBe( 'bar' );
         expect( $session2->getItem( 'one' ) )->toBe( 1 );
     } );
 
+    describe( '#copyItems', function() {
+        it( 'returns false when the target session is not found', function() {
+            [ $session1, , , $idGenerator1 ] = sessionWithDoubles();
+            allow( $idGenerator1 )->toReceive( 'generate' )->andReturn( '123' );
+            [ $session2, , , $idGenerator2 ] = sessionWithDoubles();
+            allow( $idGenerator2 )->toReceive( 'generate' )->andReturn( '456' );
+
+            $r = $session1->copyItems( '456' );
+            expect( $r )->toBeFalsy();
+
+            $r = $session2->copyItems( '123' );
+            expect( $r )->toBeFalsy();
+        } );
+    } );
 
 
     it( 'can get the creation time', function() {
@@ -217,6 +232,81 @@ describe( 'Session', function() {
             expect( $update <= $newUpdate )->toBeTruthy();
         } );
 
+    } );
+
+
+    it( 'creates an expiration time that never expires by default', function() {
+        [ $session, , , $idGenerator ] = sessionWithDoubles();
+
+        allow( $idGenerator )->toReceive( 'generate' )->andReturn( '123' );
+
+        $time = $session->getExpirationTime();
+        expect( $time )->toBe( NEVER_EXPIRES );
+        expect( $session->isExpired() )->toBeFalsy();
+    } );
+
+    it( 'can expire', function() {
+        $transport = createTransport();
+        $storage = createStorage();
+        $session = new Session( $transport, $storage );
+        $session->create( time() - 60 ); // One minute before now
+        expect( $session->isExpired() )->toBeTruthy();
+    } );
+
+    it( 'does not expire when the time is one second before the expire time', function() {
+        $transport = createTransport();
+        $storage = createStorage();
+        $session = new Session( $transport, $storage );
+        $time = time();
+        $session->create( $time );
+        expect( $session->isExpired( $time - 1 ) )->toBeFalsy();
+    } );
+
+    it( 'expires when the time is equal to the expire time', function() {
+        $transport = createTransport();
+        $storage = createStorage();
+        $session = new Session( $transport, $storage );
+        $time = time();
+        $session->create( $time );
+        expect( $session->isExpired( $time ) )->toBeTruthy();
+    } );
+
+    it( 'expires when the time is one second after the expire time', function() {
+        $transport = createTransport();
+        $storage = createStorage();
+        $session = new Session( $transport, $storage );
+        $time = time();
+        $session->create( $time );
+        expect( $session->isExpired( $time + 1 ) )->toBeTruthy();
+    } );
+
+    it( 'can postpone the expiration time', function() {
+        $transport = createTransport();
+        $storage = createStorage();
+        $session = new Session( $transport, $storage );
+        $time = time();
+        $session->create( $time );
+        $session->postponeExpirationTime( 1 );
+        $expirationTime = $session->getExpirationTime();
+        expect( $expirationTime )->toBe( $time + 1 );
+    } );
+
+    it( 'can remove all expired sessions', function() {
+        $transport = createTransport();
+        $storage = createStorage();
+        $sessions = []; // References
+        $session = null;
+        $time = time();
+        // Create 5 sessions, with expiration one second after the other, starting from now
+        for ( $i = 0; $i < 5; $i++ ) { // 0..4
+            $session = new Session( $transport, $storage );
+            $session->create( $time + $i );
+            $sessions []= $session;
+        }
+        $now = $time + 2; // 2 seconds after, sessions 0, 1, and 2 must be expired (and the others not)
+        // Any session is capable of removing the others
+        $count = $session->removeAllExpiredSessions( $now );
+        expect( $count )->toBe( 3 );
     } );
 
 } );
