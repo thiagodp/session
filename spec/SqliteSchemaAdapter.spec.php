@@ -3,7 +3,7 @@ declare( strict_types=1 );
 
 namespace phputil\session;
 
-use function Kahlan\{afterEach, beforeEach, describe, it, expect};
+use function Kahlan\{afterAll, afterEach, beforeEach, describe, it, expect};
 
 /** @author Thiago Delgado Pinto */
 describe( SqliteSchemaAdapter::class, function(): void {
@@ -16,6 +16,10 @@ describe( SqliteSchemaAdapter::class, function(): void {
     } );
 
     afterEach( function(): void {
+        $this->pdo = null;
+    } );
+
+    afterAll( function(): void {
         $this->pdo = null;
         @unlink( $this->dbPath ); // Deletes the database
     } );

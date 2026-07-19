@@ -11,10 +11,10 @@ namespace phputil\session;
 class SecureSessionIdGenerator implements SessionIdGenerator {
 
     public function __construct(
-        public readonly int $idLength = DEFAULT_ID_LENGTH
+        public readonly int $idLength = SessionIdGenerator::DEFAULT_ID_LENGTH
     ) {
-        if ( $idLength < MINIMUM_ID_LENGTH ) {
-            throw new \InvalidArgumentException( 'Minimum id length is ' . MINIMUM_ID_LENGTH );
+        if ( $idLength < SessionIdGenerator::MINIMUM_ID_LENGTH ) {
+            throw new \InvalidArgumentException( 'Minimum id length is ' . SessionIdGenerator::MINIMUM_ID_LENGTH );
         }
     }
 

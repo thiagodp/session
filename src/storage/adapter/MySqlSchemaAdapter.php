@@ -8,13 +8,14 @@ use \PDO;
 class MySqlSchemaAdapter extends BaseSchemaAdapter {
 
     public function __construct(
-        readonly PDO $pdo,
-        readonly ?string $migrationSqlCommand = null,
-        protected readonly int $idLength = DEFAULT_ID_LENGTH,
+        PDO $pdo,
+        ?string $migrationSqlCommand = null,
+        protected readonly int $idLength = SessionIdGenerator::DEFAULT_ID_LENGTH,
     ) {
         parent::__construct( $pdo, $migrationSqlCommand );
-        if ( $idLength < MINIMUM_ID_LENGTH ) {
-            throw new \InvalidArgumentException( 'Minimum id length is ' . MINIMUM_ID_LENGTH );
+
+        if ( $idLength < SessionIdGenerator::MINIMUM_ID_LENGTH ) {
+            throw new \InvalidArgumentException( 'Minimum id length is ' . SessionIdGenerator::MINIMUM_ID_LENGTH );
         }
     }
 
@@ -41,8 +42,7 @@ class MySqlSchemaAdapter extends BaseSchemaAdapter {
                 `{$schema->data}`           TEXT            DEFAULT '',
                 `{$schema->creation}`       INT             DEFAULT 0,
                 `{$schema->update}`         INT             DEFAULT 0,
-                `{$schema->expiration}`     INT             DEFAULT 0,
-                PRIMARY KEY( `{$schema->id}` )
+                `{$schema->expiration}`     INT             DEFAULT 0
             ) ENGINE={$engine} CHARACTER SET {$charset} COLLATE {$collate};
 
             CREATE INDEX IF NOT EXISTS idx_session__expiration

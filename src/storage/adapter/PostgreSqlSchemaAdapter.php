@@ -10,11 +10,12 @@ class PostgreSqlSchemaAdapter extends BaseSchemaAdapter {
     public function __construct(
         readonly PDO $pdo,
         readonly ?string $migrationSqlCommand = null,
-        protected readonly int $idLength = DEFAULT_ID_LENGTH,
+        protected readonly int $idLength = SessionIdGenerator::DEFAULT_ID_LENGTH,
     ) {
         parent::__construct( $pdo, $migrationSqlCommand );
-        if ( $idLength < MINIMUM_ID_LENGTH ) {
-            throw new \InvalidArgumentException( 'Minimum id length is ' . MINIMUM_ID_LENGTH );
+
+        if ( $idLength < SessionIdGenerator::MINIMUM_ID_LENGTH ) {
+            throw new \InvalidArgumentException( 'Minimum id length is ' . SessionIdGenerator::MINIMUM_ID_LENGTH );
         }
     }
 
