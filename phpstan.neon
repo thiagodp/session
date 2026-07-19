@@ -1,0 +1,4 @@
+parameters:
+	level: MAX
+	paths:
+		- src

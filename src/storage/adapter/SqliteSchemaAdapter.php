@@ -1,0 +1,32 @@
+<?php
+declare(strict_types=1);
+
+namespace phputil\session;
+
+class SqliteSchemaAdapter extends BaseSchemaAdapter {
+
+    /** @inheritDoc */
+    protected function getMigrationSql( SessionSchema $schema ): string {
+
+        $sql = <<<SQL
+            CREATE TABLE IF NOT EXISTS "{$schema->tableName}" (
+                "{$schema->id}"             INTEGER     PRIMARY KEY AUTOINCREMENT NOT NULL,
+                "{$schema->sid}"            TEXT        NOT NULL,
+                "{$schema->schemaVersion}"  INTEGER     DEFAULT 1,
+                "{$schema->active}"         INTEGER     DEFAULT 1,
+                "{$schema->data}"           TEXT        DEFAULT '',
+                "{$schema->creation}"       INTEGER     DEFAULT 0,
+                "{$schema->update}"         INTEGER     DEFAULT 0,
+                "{$schema->expiration}"     INTEGER     DEFAULT 0,
+
+                CONSTRAINT "unq_{$schema->tableName}__sid" UNIQUE ( "{$schema->sid}" )
+            );
+
+            CREATE INDEX IF NOT EXISTS idx_session__expiration
+            ON "{$schema->tableName}" ( "{$schema->expiration}" );
+        SQL;
+
+        return $sql;
+    }
+
+}

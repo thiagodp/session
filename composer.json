@@ -1,23 +1,44 @@
 {
 	"name": "phputil/session",
 	"type": "library",
-	"description": "A simple object-oriented wrapper to PHP's session functions.",
-	"keywords": [ "session", "cookie", "php" ],
+	"description": "A better session abstraction for PHP",
+	"keywords": [ "php", "session", "abstraction", "database", "cookie",  "pdo", "json", "memory" ],
 	"homepage": "http://github.com/thiagodp/session",
-	"license": "LGPL-3.0-or-later",
+	"license": "MIT",
 	"authors": [ { "name": "Thiago Delgado Pinto" } ],
 	"support": {
 		"issues": "https://github.com/thiagodp/session/issues",
 		"source": "https://github.com/thiagodp/session"
 	},
 	"require": {
-		"php": ">=5.2.0"
+		"php": ">=8.3"
 	},
 	"require-dev": {
+		"ext-pdo": "*",
+		"phpstan/phpstan": "^2.2",
+		"kahlan/kahlan": "^6.1",
+		"friendsofphp/php-cs-fixer": "^3.95"
 	},
-	"suggest": {
+    "scripts": {
+        "test": "kahlan --reporter=tree",
+        "cov": "kahlan --coverage=4",
+        "lint": "phpstan",
+        "dump": "composer dump-autoload",
+
+        "format:check": "php-cs-fixer check --verbose",
+        "format": "php-cs-fixer fix --verbose"
 	},
 	"autoload": {
-		"psr-4": { "phputil\\": "lib/" }
+		"psr-4": {
+			"phputil\\session\\": [
+				"src/",
+				"src/exception/",
+				"src/generator/",
+				"src/storage/",
+				"src/storage/adapter/",
+				"src/storage/schema/",
+				"src/transport/"
+			]
+		}
 	}
 }
