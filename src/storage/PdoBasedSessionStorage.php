@@ -43,9 +43,19 @@ class PdoBasedSessionStorage implements SessionStorage {
     ) {
     }
 
+
+    /**
+     * Converts a record into a SessionData object.
+     * @param array{active: int, creation: int, data: string, expiration: int, update: int} $r
+     * @return \phputil\session\SessionData
+     */
     protected function recordToSessionData( array $r ): SessionData {
+
+        /** @var array<string,mixed> */
+        $data = (array) @unserialize( $r[ 'data' ] );
+
         return new SessionData(
-            (array) @unserialize( $r[ 'data' ] ),
+            $data,
             $r[ 'expiration' ],
             $r[ 'active' ] == 1,
             $r[ 'creation' ],
@@ -54,6 +64,11 @@ class PdoBasedSessionStorage implements SessionStorage {
     }
 
 
+    /**
+     * Converts a SessionData into a record.
+     * @param \phputil\session\SessionData $s
+     * @return array{active: int, creation: int, data: string, expiration: int, update: int}
+     */
     protected function sessionDataToRecord( SessionData $s ): array {
         return [
             'data' => @serialize( $s->data ),
@@ -112,6 +127,8 @@ class PdoBasedSessionStorage implements SessionStorage {
             $ps = $this->pdo->prepare( $sql );
             $ps->setFetchMode( PDO::FETCH_ASSOC );
             $ps->execute( [ $sessionId ] );
+
+            /** @var array{active: int, creation: int, data: string, expiration: int, update: int}|false */
             $r = $ps->fetch();
 
             if ( $r === false ) {
@@ -122,7 +139,11 @@ class PdoBasedSessionStorage implements SessionStorage {
                 return $this->recordToSessionData( $r );
             }
 
-            return call_user_func( $this->recordToSessionDataConverter, $r );
+            $obj = call_user_func( $this->recordToSessionDataConverter, $r );
+            if ( $obj instanceof SessionData ) {
+                return $obj;
+            }
+            throw new SessionException( 'The record should be converted to a session data object.' );
 
         } catch ( PDOException $e ) {
             throw new SessionStorageException( 'Error reading the session.', 0, $e );
@@ -139,7 +160,7 @@ class PdoBasedSessionStorage implements SessionStorage {
             if ( $this->sessionDataToRecordConverter === null ) {
                 $params = $this->sessionDataToRecord( $data );
             } else {
-                $params = call_user_func( $this->sessionDataToRecordConverter, $data );
+                $params = (array) call_user_func( $this->sessionDataToRecordConverter, $data );
             }
             $params[ 'sid' ] = $sessionId;
 
@@ -180,7 +201,7 @@ class PdoBasedSessionStorage implements SessionStorage {
 
     #[Override]
     public function deleteAllExpired( int $now = ALIAS_TO_NOW ): int {
-        changeAliasToNow( $now );
+        fixAliasToNow( $now );
 
         $s = $this->schema;
         try {
@@ -198,7 +219,7 @@ class PdoBasedSessionStorage implements SessionStorage {
 
     #[Override]
     public function inactivateAllExpired( int $now = ALIAS_TO_NOW ): int {
-        changeAliasToNow( $now );
+        fixAliasToNow( $now );
 
         $s = $this->schema;
         try {

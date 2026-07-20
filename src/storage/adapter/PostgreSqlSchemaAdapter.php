@@ -5,11 +5,11 @@ namespace phputil\session;
 
 use \PDO;
 
-class PostgreSqlSchemaAdapter extends BaseSchemaAdapter {
+class PostgreSqlSchemaAdapter extends PdoBasedSchemaAdapter {
 
     public function __construct(
-        readonly PDO $pdo,
-        readonly ?string $migrationSqlCommand = null,
+        PDO $pdo,
+        ?string $migrationSqlCommand = null,
         protected readonly int $idLength = SessionIdGenerator::DEFAULT_ID_LENGTH,
     ) {
         parent::__construct( $pdo, $migrationSqlCommand );

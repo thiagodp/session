@@ -13,9 +13,9 @@ interface SchemaAdapter {
     /**
      * Creates the session table if it does not exist. Changes the schema if needed.
      *
-     * @param SessionSchema $schema
+     * @param \phputil\session\SessionSchema $schema
      * @return void
-     * @throws SessionStorageException
+     * @throws \phputil\session\SessionStorageException
      */
     public function migrate( SessionSchema $schema = new SessionSchema() ): void;
 

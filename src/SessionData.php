@@ -5,7 +5,7 @@ namespace phputil\session;
 
 const ALIAS_TO_NOW = -1;
 
-function changeAliasToNow( int &$value ): void {
+function fixAliasToNow( int &$value ): void {
     if ( $value <= ALIAS_TO_NOW ) {
         $value = time();
     }
@@ -15,17 +15,19 @@ function changeAliasToNow( int &$value ): void {
  * Session data.
  *
  * @author Thiago Delgado Pinto
+ *
+ * @phpstan-consistent-constructor
  */
 class SessionData {
 
     /**
      * Creates a new object
      *
-     * @param array $data      Data to store in the session as an array
-     * @param int $expiration  Expiration in UNIX timestamp. Optional.
-     * @param bool $active     Indicates if the session is active. Sessions can be inactivated instead of being deleted. Optional.
-     * @param int $creation    Creation in UNIX timestamp. Optional.
-     * @param int $update      Last update in UNIX timestamp. Optional.
+     * @param array<string,mixed> $data Data to store in the session as an array
+     * @param int $expiration           Expiration in UNIX timestamp. Optional.
+     * @param bool $active              Indicates if the session is active. Sessions can be inactivated instead of being deleted. Optional.
+     * @param int $creation             Creation in UNIX timestamp. Optional.
+     * @param int $update               Last update in UNIX timestamp. Optional.
      */
     public function __construct(
         public array $data,
@@ -34,9 +36,9 @@ class SessionData {
         public int $creation = ALIAS_TO_NOW,
         public int $update = ALIAS_TO_NOW,
     ) {
-        changeAliasToNow( $this->expiration );
-        changeAliasToNow( $this->creation );
-        changeAliasToNow( $this->update );
+        fixAliasToNow( $this->expiration );
+        fixAliasToNow( $this->creation );
+        fixAliasToNow( $this->update );
     }
 
 
@@ -46,7 +48,7 @@ class SessionData {
      * @return bool
      */
     public function isGood( int $now = ALIAS_TO_NOW ): bool {
-        changeAliasToNow( $now );
+        fixAliasToNow( $now );
         return $this->active && ! $this->isExpired( $now );
     }
 
@@ -56,7 +58,7 @@ class SessionData {
      * @return bool
      */
     public function isExpired( int $now = ALIAS_TO_NOW ): bool {
-        changeAliasToNow( $now );
+        fixAliasToNow( $now );
         return $now > $this->expiration;
     }
 

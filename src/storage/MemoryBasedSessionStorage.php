@@ -14,7 +14,7 @@ use \DateTime;
 class MemoryBasedSessionStorage implements SessionStorage {
 
     /**
-     * @var array<string, SessionData>
+     * @var array<string,\phputil\session\SessionData>
      */
     public array $sessions = [];
 
@@ -39,7 +39,7 @@ class MemoryBasedSessionStorage implements SessionStorage {
 
     #[Override]
     public function deleteAllExpired( int $now = ALIAS_TO_NOW ): int {
-        changeAliasToNow( $now );
+        fixAliasToNow( $now );
 
         $count = 0;
         foreach ( $this->sessions as $key => $s ) {
@@ -53,7 +53,7 @@ class MemoryBasedSessionStorage implements SessionStorage {
 
     #[Override]
     public function inactivateAllExpired( int $now = ALIAS_TO_NOW ): int {
-        changeAliasToNow( $now );
+        fixAliasToNow( $now );
 
         $count = 0;
         foreach ( $this->sessions as &$s ) {

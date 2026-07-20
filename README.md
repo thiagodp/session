@@ -16,7 +16,7 @@ PHP's sessions mix different abstractions in the same API, such as HTTP cookies,
 
 ## Features
 
-- 💡 Simple to use and adapt.
+- 💡 Configurable and simple to use and adapt.
 - 🧩 Object-oriented, clear abstractions.
 - 📦 No external dependencies.
 - 🛡️ Unit-tested.

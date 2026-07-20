@@ -25,7 +25,7 @@ class CookieBasedSessionIdTransport implements SessionIdTransport {
     #[Override]
     public function write( string $id, int $expiration, array $options = [] ): void {
 
-        $ok = setcookie(
+        $ok = \setcookie(
             $this->cookieName,
             $id,
             $expiration,
@@ -43,7 +43,7 @@ class CookieBasedSessionIdTransport implements SessionIdTransport {
     #[Override]
     public function delete( string $id, array $options = [] ): void {
 
-        $ok = setcookie(
+        $ok = \setcookie(
             $this->cookieName,
             $id,
             -1, // Aims to force removal by the client

@@ -5,7 +5,7 @@ namespace phputil\session;
 
 use \PDO;
 
-class MySqlSchemaAdapter extends BaseSchemaAdapter {
+class MySqlSchemaAdapter extends PdoBasedSchemaAdapter {
 
     public function __construct(
         PDO $pdo,

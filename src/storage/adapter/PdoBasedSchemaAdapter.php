@@ -6,7 +6,7 @@ namespace phputil\session;
 use \PDO;
 use \PDOException;
 
-abstract class BaseSchemaAdapter implements SchemaAdapter {
+abstract class PdoBasedSchemaAdapter implements SchemaAdapter {
 
     public function __construct(
         protected readonly PDO $pdo,
@@ -17,7 +17,7 @@ abstract class BaseSchemaAdapter implements SchemaAdapter {
     /**
      * Migration SQL command. Note that commands *must have* `IF NOT EXISTS`.
      *
-     * @param SessionSchema $schema
+     * @param \phputil\session\SessionSchema $schema
      * @return string
      */
     protected abstract function getMigrationSql( SessionSchema $schema ): string;

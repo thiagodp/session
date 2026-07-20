@@ -10,7 +10,7 @@ interface SessionIdTransport {
      *
      * @return string|null
      *
-     * @throws SessionTransportException In case of read error.
+     * @throws \phputil\session\SessionTransportException In case of read error.
      */
     public function read(): string|null;
 
@@ -19,9 +19,9 @@ interface SessionIdTransport {
      *
      * @param string $sessionId             Session id.
      * @param int $expiration               Session id expiration.
-     * @param array<string, mixed> $options Write options. Optional.
+     * @param array<string,mixed> $options  Write options. Optional.
      *
-     * @throws SessionTransportException In case of a write error.
+     * @throws \phputil\session\SessionTransportException In case of a write error.
      */
     public function write( string $sessionId, int $expiration, array $options = [] ): void;
 
@@ -32,7 +32,7 @@ interface SessionIdTransport {
      * @param string $sessionId             Session Id
      * @param array<string, mixed> $options Deletion options. Optional.
      *
-     * @throws SessionTransportException In case of a delete error.
+     * @throws \phputil\session\SessionTransportException In case of a delete error.
      */
     public function delete( string $sessionId, array $options = [] ): void;
 

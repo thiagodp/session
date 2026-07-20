@@ -4,7 +4,6 @@ declare(strict_types=1);
 namespace phputil\session;
 
 use \Override;
-use \DateTime;
 
 /**
  * JSON-based session storage.
@@ -67,13 +66,13 @@ class JsonBasedSessionStorage implements SessionStorage {
 
     #[Override]
     public function deleteAllExpired( int $now = ALIAS_TO_NOW ): int {
-        changeAliasToNow( $now );
+        fixAliasToNow( $now );
         return $this->changeExpired( $now, false, true );
     }
 
     #[Override]
     public function inactivateAllExpired( int $now = ALIAS_TO_NOW ): int {
-        changeAliasToNow( $now );
+        fixAliasToNow( $now );
         return $this->changeExpired( $now, true, false );
     }
 
@@ -81,6 +80,11 @@ class JsonBasedSessionStorage implements SessionStorage {
     // Helpers
     //
 
+    /**
+     * Read objects from the JSON file.
+     *
+     * @return array<int,array<string,mixed>>|null
+     */
     protected function readObjects(): array|null {
         $content = @file_get_contents( $this->filePath );
         if ( $content === false ) {
@@ -89,6 +93,15 @@ class JsonBasedSessionStorage implements SessionStorage {
         return json_decode( $content, true );
     }
 
+
+    /**
+     * Write objects into a JSON file.
+     *
+     * @param array<int,array<string,mixed>> $objects
+     * @return void
+     *
+     * @throws \phputil\session\SessionStorageException
+     */
     protected function writeObjects( array $objects ): void {
         $content = json_encode( $objects );
         $ok = @file_put_contents( $this->filePath, $content ) !== false;
@@ -127,12 +140,9 @@ class JsonBasedSessionStorage implements SessionStorage {
 
         foreach ( $this->objects as $key => $obj ) {
 
-            $expiration = $obj[ 'expiration' ] ?? null;
-            if ( is_string( $expiration ) ) {
-                $expiration = new DateTime( $expiration );
-            }
+            $expiration = $obj[ 'expiration' ] ?? $now;
 
-            if ( is_object( $expiration ) && $now > $expiration ) {
+            if ( $now > $expiration ) {
                 $changeCount++;
 
                 if ( $inactivate ) {

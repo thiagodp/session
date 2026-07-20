@@ -3,7 +3,7 @@ declare(strict_types=1);
 
 namespace phputil\session;
 
-class SqliteSchemaAdapter extends BaseSchemaAdapter {
+class SqliteSchemaAdapter extends PdoBasedSchemaAdapter {
 
     /** @inheritDoc */
     protected function getMigrationSql( SessionSchema $schema ): string {
