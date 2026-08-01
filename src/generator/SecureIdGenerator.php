@@ -3,21 +3,34 @@ declare(strict_types=1);
 
 namespace phputil\session;
 
+use Override;
+
 /**
  * Cryptographically secure session id generator.
  *
  * @author Thiago Delgado Pinto
  */
-class SecureSessionIdGenerator implements SessionIdGenerator {
+class SecureIdGenerator implements IdGenerator {
 
+    /**
+     * Constructor
+     *
+     * @param int $idLength Desired id length. Optional.
+     * @throws \InvalidArgumentException If the id length is below `IdGenerator::MINIMUM_ID_LENGTH`
+     */
     public function __construct(
-        public readonly int $idLength = SessionIdGenerator::DEFAULT_ID_LENGTH
+        public readonly int $idLength = IdGenerator::DEFAULT_ID_LENGTH
     ) {
-        if ( $idLength < SessionIdGenerator::MINIMUM_ID_LENGTH ) {
-            throw new \InvalidArgumentException( 'Minimum id length is ' . SessionIdGenerator::MINIMUM_ID_LENGTH );
+        if ( $idLength < IdGenerator::MINIMUM_ID_LENGTH ) {
+            throw new \InvalidArgumentException( 'Minimum id length is ' . IdGenerator::MINIMUM_ID_LENGTH );
         }
     }
 
+    //
+    // IdGenerator
+    //
+
+    #[Override]
     public function generate(): string {
 
         /** @var int<1,max> */
@@ -29,4 +42,5 @@ class SecureSessionIdGenerator implements SessionIdGenerator {
         }
         return $result;
     }
+
 }

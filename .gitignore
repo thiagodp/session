@@ -1,2 +1,5 @@
 vendor/
+old/
+old_spec/
 **/*.sqlite
+TODO.txt

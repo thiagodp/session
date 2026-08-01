@@ -4,7 +4,7 @@
         "Read more about it at https://getcomposer.org/doc/01-basic-usage.md#installing-dependencies",
         "This file is @generated automatically"
     ],
-    "content-hash": "a84e72c74643432ea7f31b9e141d0c2f",
+    "content-hash": "2de8133c819a349cdd9297c82e07c8e5",
     "packages": [],
     "packages-dev": [
         {
@@ -469,16 +469,16 @@
         },
         {
             "name": "friendsofphp/php-cs-fixer",
-            "version": "v3.95.15",
+            "version": "v3.95.17",
             "source": {
                 "type": "git",
                 "url": "https://github.com/PHP-CS-Fixer/PHP-CS-Fixer.git",
-                "reference": "3e47e5d50046f87e3244acde2fe655d1a3b72555"
+                "reference": "0ee88422118f3cc59c8c3def222ba7f1493b6d5b"
             },
             "dist": {
                 "type": "zip",
-                "url": "https://api.github.com/repos/PHP-CS-Fixer/PHP-CS-Fixer/zipball/3e47e5d50046f87e3244acde2fe655d1a3b72555",
-                "reference": "3e47e5d50046f87e3244acde2fe655d1a3b72555",
+                "url": "https://api.github.com/repos/PHP-CS-Fixer/PHP-CS-Fixer/zipball/0ee88422118f3cc59c8c3def222ba7f1493b6d5b",
+                "reference": "0ee88422118f3cc59c8c3def222ba7f1493b6d5b",
                 "shasum": ""
             },
             "require": {
@@ -518,10 +518,10 @@
                 "php-coveralls/php-coveralls": "^2.9.1",
                 "php-cs-fixer/phpunit-constraint-isidenticalstring": "^1.8",
                 "php-cs-fixer/phpunit-constraint-xmlmatchesxsd": "^1.8",
-                "phpunit/phpunit": "^9.6.35 || ^10.5.64 || ^11.5.56 || ^12.5.31",
+                "phpunit/phpunit": "^9.6.35 || ^10.5.64 || ^11.5.56 || ^12.5.31 || ^13.0.6",
                 "symfony/polyfill-php85": "^1.38",
-                "symfony/var-dumper": "^5.4.48 || ^6.4.36 || ^7.4.8 || ^8.1.0",
-                "symfony/yaml": "^5.4.53 || ^6.4.41 || ^7.4.13 || ^8.1.0"
+                "symfony/var-dumper": "^5.4.48 || ^6.4.36 || ^7.4.8 || ^8.1.1",
+                "symfony/yaml": "^5.4.53 || ^6.4.41 || ^7.4.13 || ^8.1.1"
             },
             "suggest": {
                 "ext-dom": "For handling output formats in XML",
@@ -562,7 +562,7 @@
             ],
             "support": {
                 "issues": "https://github.com/PHP-CS-Fixer/PHP-CS-Fixer/issues",
-                "source": "https://github.com/PHP-CS-Fixer/PHP-CS-Fixer/tree/v3.95.15"
+                "source": "https://github.com/PHP-CS-Fixer/PHP-CS-Fixer/tree/v3.95.17"
             },
             "funding": [
                 {
@@ -570,27 +570,27 @@
                     "type": "github"
                 }
             ],
-            "time": "2026-07-15T09:51:47+00:00"
+            "time": "2026-07-24T13:54:39+00:00"
         },
         {
             "name": "kahlan/kahlan",
-            "version": "6.1.0",
+            "version": "6.1.1",
             "source": {
                 "type": "git",
                 "url": "https://github.com/kahlan/kahlan.git",
-                "reference": "578dcebdbd876c62acba7419112e216f9c9003aa"
+                "reference": "043cfed915990800b971189d16024082b3190312"
             },
             "dist": {
                 "type": "zip",
-                "url": "https://api.github.com/repos/kahlan/kahlan/zipball/578dcebdbd876c62acba7419112e216f9c9003aa",
-                "reference": "578dcebdbd876c62acba7419112e216f9c9003aa",
+                "url": "https://api.github.com/repos/kahlan/kahlan/zipball/043cfed915990800b971189d16024082b3190312",
+                "reference": "043cfed915990800b971189d16024082b3190312",
                 "shasum": ""
             },
             "require": {
                 "php": ">=7.4"
             },
             "require-dev": {
-                "rector/rector": "^2.0",
+                "rector/rector": "^2.5",
                 "squizlabs/php_codesniffer": "^3.10.1"
             },
             "bin": [
@@ -627,9 +627,9 @@
             ],
             "support": {
                 "issues": "https://github.com/kahlan/kahlan/issues",
-                "source": "https://github.com/kahlan/kahlan/tree/6.1.0"
+                "source": "https://github.com/kahlan/kahlan/tree/6.1.1"
             },
-            "time": "2026-01-23T17:49:01+00:00"
+            "time": "2026-07-21T08:31:19+00:00"
         },
         {
             "name": "phpstan/phpstan",
@@ -694,6 +694,53 @@
                 }
             ],
             "time": "2026-07-05T06:31:06+00:00"
+        },
+        {
+            "name": "phputil/kahlan",
+            "version": "v0.3.0",
+            "source": {
+                "type": "git",
+                "url": "https://github.com/thiagodp/kahlan-matchers.git",
+                "reference": "da2d5a5cef755ce12bb8912eda41a94d9fd5b69e"
+            },
+            "dist": {
+                "type": "zip",
+                "url": "https://api.github.com/repos/thiagodp/kahlan-matchers/zipball/da2d5a5cef755ce12bb8912eda41a94d9fd5b69e",
+                "reference": "da2d5a5cef755ce12bb8912eda41a94d9fd5b69e",
+                "shasum": ""
+            },
+            "require": {
+                "ext-mbstring": "*",
+                "ext-pcre": "*"
+            },
+            "require-dev": {
+                "kahlan/kahlan": "^5.2"
+            },
+            "type": "library",
+            "autoload": {
+                "files": [
+                    "src/register.php"
+                ],
+                "psr-4": {
+                    "phputil\\kahlan\\": "src/"
+                }
+            },
+            "notification-url": "https://packagist.org/downloads/",
+            "license": [
+                "MIT"
+            ],
+            "authors": [
+                {
+                    "name": "Thiago Delgado Pinto",
+                    "homepage": "https://github.com/thiagodp"
+                }
+            ],
+            "description": "Additional matchers for Kahlan",
+            "support": {
+                "issues": "https://github.com/thiagodp/kahlan-matchers/issues",
+                "source": "https://github.com/thiagodp/kahlan-matchers/tree/v0.3.0"
+            },
+            "time": "2024-05-15T03:42:12+00:00"
         },
         {
             "name": "psr/container",
@@ -2977,7 +3024,10 @@
         "php": ">=8.3"
     },
     "platform-dev": {
-        "ext-pdo": "*"
+        "ext-pdo": "*",
+        "ext-pdo_sqlite": "*",
+        "ext-pdo_mysql": "*",
+        "ext-pdo_pgsql": "*"
     },
     "plugin-api-version": "2.9.0"
 }

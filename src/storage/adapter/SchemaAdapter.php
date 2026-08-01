@@ -11,12 +11,13 @@ namespace phputil\session;
 interface SchemaAdapter {
 
     /**
-     * Creates the session table if it does not exist. Changes the schema if needed.
+     * Creates the session table if it does not exist. Changes the schema if needed. Returns the executed SQL command.
      *
-     * @param \phputil\session\SessionSchema $schema
-     * @return void
-     * @throws \phputil\session\SessionStorageException
+     * @param \phputil\session\Schema $schema
+     * @return string
+     *
+     * @throws \phputil\session\SchemaException
      */
-    public function migrate( SessionSchema $schema = new SessionSchema() ): void;
+    public function migrate( Schema $schema = new Schema() ): string;
 
 }

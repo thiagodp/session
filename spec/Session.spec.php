@@ -3,473 +3,329 @@ declare( strict_types=1 );
 
 namespace phputil\session;
 
-use function Kahlan\{describe, it, expect};
+use function Kahlan\{afterAll, afterEach, beforeEach, describe, it, expect};
 
 /** @author Thiago Delgado Pinto */
-describe( Session::class, function() {
+describe( Session::class, function(): void {
 
-    beforeEach( function() {
-        $this->idGenerator = new SecureSessionIdGenerator();
-        $this->memStorage = new MemoryBasedSessionStorage();
-    } );
+    describe( '#isExpired', function(): void {
 
-    describe( 'start', function() {
-
-        it( 'creates a new session when an id is not found by the id handler', function() {
-
-            $idHandler = new FakeSessionIdTransport();
-
-            $s = new Session(
-                $idHandler,
-                $this->memStorage,
-                $this->idGenerator,
-            );
-
-            $s->start();
-            expect( $s->getId() )->not->toBeNull();
+        it( 'returns true when expired', function(): void {
+            $now = \time();
+            $expiration = $now; // expired
+            $s = new Session( '1', [], true, $expiration, $now, $now );
+            $result = $s->isExpired( $now );
+            expect( $result )->toBeTruthy();
         } );
 
 
-        it( 'retrieves an existing session', function() {
-
-            $sessionId = '123';
-            $idHandler = new FakeSessionIdTransport( $sessionId );
-
-            $obj = new SessionData( [], time() );
-            $this->memStorage->sessions[ $sessionId ] = $obj;
-
-            $s = new Session(
-                $idHandler,
-                $this->memStorage,
-                $this->idGenerator,
-                ActionForExpiredSessions::DO_NOTHING
-            );
-
-            $sessionData = $s->start();
-            expect( $sessionData )->toBe( $obj ); // Same object
-        } );
-
-
-        it( 'creates a new session data when it is not found in the storage', function() {
-
-            $sessionId = '123';
-            $idHandler = new FakeSessionIdTransport( $sessionId );
-
-            $s = new Session(
-                $idHandler,
-                $this->memStorage,
-                $this->idGenerator,
-                ActionForExpiredSessions::DO_NOTHING
-            );
-
-            $sessionData = $s->start();
-            expect( $sessionData )->not->toBeNull();
-        } );
-
-
-        it( 'generates a new session id when it is not found in the storage', function() {
-
-            $sessionId = '123';
-            $idHandler = new FakeSessionIdTransport( $sessionId );
-
-            $generatedSessionId = '456';
-            $fakeIdGenerator = new FakeSessionIdGenerator( $generatedSessionId );
-
-            $s = new Session(
-                $idHandler,
-                $this->memStorage,
-                $fakeIdGenerator,
-                ActionForExpiredSessions::DO_NOTHING
-            );
-
-            $s->start();
-            expect( $s->getId() )->toEqual( $generatedSessionId );
-        } );
-
-
-        it( 'can delete expired sessions', function() {
-
-            $sessionId = '123';
-            $idHandler = new FakeSessionIdTransport( $sessionId );
-
-            $expiration = time() - 1; // sec
-
-            $expiredSessionData = new SessionData( [], $expiration );
-            $this->memStorage->sessions[ $sessionId ] = $expiredSessionData;
-
-            $generatedSessionId = '456';
-            $fakeIdGenerator = new FakeSessionIdGenerator( $generatedSessionId );
-
-            $s = new Session(
-                $idHandler,
-                $this->memStorage,
-                $fakeIdGenerator,
-                ActionForExpiredSessions::DELETE_ALL
-            );
-
-            $sessionData = $s->start();
-
-            expect( $s->getId() )->not->toEqual( $sessionId );
-            expect( $sessionData )->not->toBe( $expiredSessionData );
-
-            expect( $s->getId() )->toEqual( $generatedSessionId );
-        } );
-
-
-
-        it( 'can inactivate expired sessions', function() {
-
-            $sessionId = '123';
-            $idHandler = new FakeSessionIdTransport( $sessionId );
-
-            $expiration = time() - 1; // sec
-
-            $expiredSessionData = new SessionData( [], $expiration );
-            $this->memStorage->sessions[ $sessionId ] = $expiredSessionData;
-
-            $generatedSessionId = '456';
-            $fakeIdGenerator = new FakeSessionIdGenerator( $generatedSessionId );
-
-            $s = new Session(
-                $idHandler,
-                $this->memStorage,
-                $fakeIdGenerator,
-                ActionForExpiredSessions::INACTIVATE_ALL
-            );
-
-            $sessionData = $s->start();
-
-            expect( $s->getId() )->toEqual( $sessionId );
-            expect( $sessionData )->toBe( $expiredSessionData );
-            expect( $sessionData->active )->toBeFalsy();
-        } );
-
-
-        it( 'can start with a session data', function() {
-
-            $sessionId = '123';
-            $idHandler = new FakeSessionIdTransport( $sessionId );
-
-            $data = new SessionData( [] );
-
-            $s = new Session(
-                $idHandler,
-                $this->memStorage,
-                $this->idGenerator,
-                ActionForExpiredSessions::DO_NOTHING
-            );
-
-            $sessionData = $s->start( $data ); // <--
-
-            expect( $sessionData )->toBe( $data ); // Same object
-        } );
-
-
-        it( 'can force a new session id', function() {
-
-            $sessionId = '123';
-            $idHandler = new FakeSessionIdTransport( $sessionId );
-
-            $data = new SessionData( [] );
-            $this->memStorage->sessions[ $sessionId ] = $data;
-
-            $generatedSessionId = '456';
-            $fakeIdGenerator = new FakeSessionIdGenerator( $generatedSessionId );
-
-            $s = new Session(
-                $idHandler,
-                $this->memStorage,
-                $fakeIdGenerator,
-                ActionForExpiredSessions::DO_NOTHING
-            );
-
-            $s->start( null, true );
-
-            expect( $s->getId() )->toEqual( $generatedSessionId );
-        } );
-
-
-
-        it( 'can force a new session id, but it keeps the given data', function() {
-
-            $sessionId = '123';
-            $idHandler = new FakeSessionIdTransport( $sessionId );
-
-            $data = new SessionData( [] );
-            $this->memStorage->sessions[ $sessionId ] = $data;
-
-            $generatedSessionId = '456';
-            $fakeIdGenerator = new FakeSessionIdGenerator( $generatedSessionId );
-
-            $s = new Session(
-                $idHandler,
-                $this->memStorage,
-                $fakeIdGenerator,
-                ActionForExpiredSessions::DO_NOTHING
-            );
-
-            $sessionData = $s->start( $data, true ); // <--
-
-            expect( $sessionData )->toBe( $data ); // Same object
-            expect( $s->getId() )->toEqual( $generatedSessionId );
-        } );
-
-
-        it( 'can create sessions with negative expiration', function() {
-
-            $sessionId = '123';
-            $idHandler = new FakeSessionIdTransport( $sessionId );
-
-            $s = new Session(
-                $idHandler,
-                $this->memStorage,
-                $this->idGenerator,
-                ActionForExpiredSessions::DO_NOTHING,
-                -1 // <--
-            );
-
-            $sessionData = $s->start();
-
-            $now = time();
-            expect( $sessionData->expiration )->toBeLessThan( $now );
+        it( 'returns false when not expired', function(): void {
+            $now = \time();
+            $expiration = $now + 1; // 1 second later
+            $s = new Session( '1', [], true, $expiration, $now, $now );
+            $result = $s->isExpired( $now );
+            expect( $result )->toBeFalsy();
         } );
 
     } );
 
 
-    describe( 'getId', function() {
+    describe( '#isGood', function(): void {
 
-        it( 'returns null when the session is not started', function() {
+        it( 'returns true when active and not expired', function(): void {
+            $now = \time();
+            $expiration = $now + 1; // 1 second later
+            $s = new Session( '1', [], true, $expiration, $now, $now );
+            $result = $s->isGood( $now );
+            expect( $result )->toBeTruthy();
+        } );
 
-            $s = new Session(
-                new FakeSessionIdTransport(),
-                $this->memStorage,
-                $this->idGenerator,
-            );
 
-            expect( $s->getId() )->toBeNull();
+        it( 'returns false when active but expired', function(): void {
+            $now = \time();
+            $expiration = $now; // expired
+            $s = new Session( '1', [], true, $expiration, $now, $now );
+            $result = $s->isGood( $now );
+            expect( $result )->toBeFalsy();
+        } );
+
+
+        it( 'returns false when not active, but not expired', function(): void {
+            $now = \time();
+            $expiration = $now + 1; // 1 second later
+            $s = new Session( '1', [], false, $expiration, $now, $now );
+            $result = $s->isGood( $now );
+            expect( $result )->toBeFalsy();
         } );
 
     } );
 
 
-    describe( 'getData', function() {
+    describe( '#secondsSinceUpdate', function(): void {
 
-        it( 'returns null when the session is not started', function() {
+        it( 'returns 0 when equal to now', function(): void {
+            $now = \time();
+            $update = $now; // same
+            $s = new Session( '1', [], true, $now, $now, $update );
+            $result = $s->secondsSinceUpdate( $now );
+            expect( $result )->toEqual( 0 );
+        } );
 
-            $s = new Session(
-                new FakeSessionIdTransport(),
-                $this->memStorage,
-                $this->idGenerator,
-            );
-
-            expect( $s->getData() )->toBeNull();
+        it( 'returns a positive number when before now', function(): void {
+            $now = \time();
+            $update = $now - 1; // 1 second ago
+            $s = new Session( '1', [], true, $now, $now, $update );
+            $result = $s->secondsSinceUpdate( $now );
+            expect( $result )->toEqual( 1 );
         } );
 
     } );
 
 
-    describe( 'updateData', function() {
+    describe( '#minutesSinceUpdate', function(): void {
 
-        it( 'cannot update anything if the session is not started', function() {
+        it( 'returns 0 when equal to now', function(): void {
+            $now = \time();
+            $update = $now;
+            $s = new Session( '1', [], true, $now, $now, $update );
+            $result = $s->minutesSinceUpdate( $now );
+            expect( $result )->toEqual( 0 );
+        } );
 
-            $s = new Session(
-                new FakeSessionIdTransport( '123' ),
-                $this->memStorage,
-                $this->idGenerator,
-            );
-
-            expect( function() use ( $s ) {
-                $sessionData = new SessionData( [ 'hello' => 'world' ] );
-                $s->updateData( $sessionData );
-            } )->toThrow();
-
-            expect( $s->getData() )->toBeNull();
+        it( 'returns a positive number when before now', function(): void {
+            $now = \time();
+            $update = $now - 60; // exactly one minute ago
+            $s = new Session( '1', [], true, $now, $now, $update );
+            $result = $s->minutesSinceUpdate( $now );
+            expect( $result )->toEqual( 1 );
         } );
 
 
-        it( 'updates the data if the session is started', function() {
+        it( 'returns full minutes only', function(): void {
 
-            $s = new Session(
-                new FakeSessionIdTransport( '123' ),
-                $this->memStorage,
-                $this->idGenerator,
-            );
+            $now = \time();
 
-            $s->start();
+            $update = $now - 59; // 00:59
+            $s = new Session( '1', [], true, $now, $now, $update );
+            $result = $s->minutesSinceUpdate( $now );
+            expect( $result )->toEqual( 0 );
 
-            $newSessionData = new SessionData( [ 'hello' => 'world' ] );
-            $s->updateData( $newSessionData );
+            $update = $now - 61; // 01:01
+            $s = new Session( '1', [], true, $now, $now, $update );
+            $result = $s->minutesSinceUpdate( $now );
+            expect( $result )->toEqual( 1 );
 
-            expect( $s->getData() )->toBe( $newSessionData ); // Same object
-        } );
+            $update = $now - 119; // 01:59
+            $s = new Session( '1', [], true, $now, $now, $update );
+            $result = $s->minutesSinceUpdate( $now );
+            expect( $result )->toEqual( 1 );
 
-    } );
-
-
-    describe( 'postponeExpirationTo', function() {
-
-        it( 'does not postpone when the session is not started', function() {
-
-            $s = new Session(
-                new FakeSessionIdTransport( '123' ),
-                $this->memStorage,
-                $this->idGenerator,
-            );
-
-            expect( function() use ( $s ) {
-                $now = time();
-                $s->postponeExpirationTo( $now );
-            } )->toThrow();
-
-            expect( $s->getData() )->toBeNull();
-        } );
-
-
-        it( 'also modifies the "update" field', function() {
-
-            $s = new Session(
-                new FakeSessionIdTransport( '123' ),
-                $this->memStorage,
-                $this->idGenerator,
-            );
-
-            $s->start();
-
-            $expiration = time() + 1; // sec
-
-            $now = time();
-            $s->postponeExpirationTo( $expiration, [], $now );
-
-            expect( $s->getData()->expiration )->toBe( $expiration ); // Same object
-            expect( $s->getData()->update )->toBe( $now ); // Same object
+            $update = $now - 120; // 02:00
+            $s = new Session( '1', [], true, $now, $now, $update );
+            $result = $s->minutesSinceUpdate( $now );
+            expect( $result )->toEqual( 2 );
         } );
 
     } );
 
 
-    describe( 'destroy', function() {
+    describe( '#secondsToExpire', function(): void {
 
-        it( 'throws an exception if the session is not started', function() {
-
-            $s = new Session(
-                new FakeSessionIdTransport( '123' ),
-                $this->memStorage,
-                $this->idGenerator,
-            );
-
-            expect( function() use ( $s ) {
-                $s->destroy();
-            } )->toThrow();
+        it( 'returns 0 when equal to now', function(): void {
+            $now = \time();
+            $s = new Session( '1', [], true, $now, $now, $now );
+            $result = $s->secondsToExpire( $now );
+            expect( $result )->toEqual( 0 );
         } );
 
-
-        it( 'ignores if the session is not in the storage anymore', function() {
-
-            $idHandler = new FakeSessionIdTransport( '123' );
-
-            $s = new Session(
-                $idHandler,
-                $this->memStorage,
-                $this->idGenerator,
-            );
-
-            $s->start();
-            $this->memStorage->delete( $s->getId() );
-
-            expect( function() use ( $s ) {
-                $s->destroy();
-            } )->not->toThrow();
-        } );
-
-
-        it( 'removes the session from the storage', function() {
-
-            $s = new Session(
-                new FakeSessionIdTransport( '123' ),
-                $this->memStorage,
-                $this->idGenerator,
-            );
-
-            $s->start();
-            $sessionId = $s->getId();
-
-            $s->destroy();
-
-            expect( isset( $this->memStorage->sessions[ $sessionId ] ) )->toBeFalsy();
-        } );
-
-
-        it( 'clears the data from the session', function() {
-
-            $s = new Session(
-                new FakeSessionIdTransport( '123' ),
-                $this->memStorage,
-                $this->idGenerator,
-            );
-
-            $s->start();
-            $s->destroy();
-
-            expect( $s->getData() )->toBeNull();
-        } );
-
-
-        it( 'clears the id from the session', function() {
-
-            $s = new Session(
-                new FakeSessionIdTransport( '123' ),
-                $this->memStorage,
-                $this->idGenerator,
-            );
-
-            $s->start();
-            $s->destroy();
-
-            expect( $s->getId() )->toBeNull();
+        it( 'returns a positive number when it is before now', function(): void {
+            $now = \time();
+            $expiration = $now - 60; // exactly one minute ago
+            $s = new Session( '1', [], true, $expiration, $now, $now );
+            $result = $s->secondsToExpire( $now );
+            expect( $result )->toEqual( 60 );
         } );
 
     } );
 
 
-    describe( 'regenerateId', function() {
+    describe( '#minutesToExpire', function(): void {
 
-        it( 'does not regenerate if the session is not started', function() {
-
-            $s = new Session(
-                new FakeSessionIdTransport( '123' ),
-                $this->memStorage,
-                $this->idGenerator,
-            );
-
-            expect( function() use ( $s ) {
-                $s->regenerateId();
-            } )->toThrow();
+        it( 'returns 0 when equal to now', function(): void {
+            $now = \time();
+            $s = new Session( '1', [], true, $now, $now, $now );
+            $result = $s->minutesToExpire( $now );
+            expect( $result )->toEqual( 0 );
         } );
 
+        it( 'returns the number of minutes when it is before now', function(): void {
+            $now = \time();
+            $expiration = $now - 60; // exactly one minute ago
+            $s = new Session( '1', [], true, $expiration, $now, $now );
+            $result = $s->minutesToExpire( $now );
+            expect( $result )->toEqual( 1 );
+        } );
 
-        it( 'does not regenerate if the session is not started', function() {
+        it( 'returns full minutes only', function(): void {
 
-            $idHandler = new FakeSessionIdTransport( '123' );
+            $now = \time();
 
-            $s = new Session(
-                $idHandler,
-                $this->memStorage,
-                $this->idGenerator,
-            );
+            $expiration = $now - 59; // 00:59
+            $s = new Session( '1', [], true, $expiration, $now, $now );
+            $result = $s->minutesToExpire( $now );
+            expect( $result )->toEqual( 0 );
 
-            $data = $s->start();
-            $id = $s->getId();
+            $expiration = $now - 61; // 01:01
+            $s = new Session( '1', [], true, $expiration, $now, $now );
+            $result = $s->minutesToExpire( $now );
+            expect( $result )->toEqual( 1 );
 
-            $idHandler->sessionId = '456';
+            $expiration = $now - 119; // 01:59
+            $s = new Session( '1', [], true, $expiration, $now, $now );
+            $result = $s->minutesToExpire( $now );
+            expect( $result )->toEqual( 1 );
 
-            $newData = $s->regenerateId();
-            $newId = $s->getId();
-
-            expect( $id )->not->toEqual( $newId );
-            expect( $newData )->toBe( $data ); // Same object
+            $expiration = $now - 120; // 02:00
+            $s = new Session( '1', [], true, $expiration, $now, $now );
+            $result = $s->minutesToExpire( $now );
+            expect( $result )->toEqual( 2 );
         } );
 
     } );
+
+
+    describe( '#getData', function(): void {
+
+        it( 'returns null when the key is not found', function(): void {
+            $now = \time();
+            $s = new Session( '1', [], true, $now, $now, $now );
+            $result = $s->getData( 'foo' );
+            expect( $result )->toBeNull();
+        } );
+
+        it( 'returns the data when the key is found', function(): void {
+            $now = \time();
+            $s = new Session( '1', [ 'foo' => 'bar' ], true, $now, $now, $now );
+            $result = $s->getData( 'foo' );
+            expect( $result )->toEqual( 'bar' );
+        } );
+
+    } );
+
+
+    describe( '#setData', function(): void {
+
+        it( 'sets the key', function(): void {
+            $now = \time();
+            $s = new Session( '1', [], true, $now, $now, $now );
+
+            $result = $s->getData( 'foo' );
+            expect( $result )->toBeNull();
+
+            $result = $s->setData( 'foo', 'bar' )->getData( 'foo' );
+
+            expect( $result )->toEqual( 'bar' );
+        } );
+
+    } );
+
+
+    describe( '#touch', function(): void {
+
+        it( 'changes "update"', function(): void {
+            $now = \time();
+            $s = new Session( '1', [], true, $now, $now, $now );
+            $s->touch( $now - 1 );
+            expect( $s->update )->toEqual( $now - 1 );
+        } );
+
+    } );
+
+
+    describe( '#postpone', function(): void {
+
+        it( 'changes "expiration"', function(): void {
+            $now = \time();
+            $s = new Session( '1', [], true, $now, $now, $now );
+
+            $result = $s->postpone( 1 ); // expires one second later
+
+            expect( $result->expiration )->toEqual( $now + 1 );
+        } );
+
+    } );
+
+
+    describe( '#inactivate', function(): void {
+
+        it( 'changes "active"', function(): void {
+            $now = \time();
+            $s = new Session( '1', [], true, $now, $now, $now );
+            $s->inactivate();
+
+            expect( $s->active )->toBeFalsy();
+        } );
+
+    } );
+
+
+    describe( '#toArray', function(): void {
+
+        it( 'returns the session values as an array', function(): void {
+
+            $now = \time();
+            $s = new Session( '1', [], true, $now, $now, $now );
+
+            $result = $s->toArray();
+
+            expect( $result )->toEqual( [
+                'sid' => $s->sid,
+                'data' => $s->data,
+                'active' => $s->active,
+                'expiration' => $s->expiration,
+                'creation' => $s->creation,
+                'update' => $s->update,
+            ] );
+        } );
+
+    } );
+
+
+    describe( '#clone', function(): void {
+
+        it( 'creates an exact copy', function(): void {
+
+            $now = \time();
+            $s = new Session( '1', [], true, $now, $now, $now );
+
+            $result = $s->clone();
+
+            expect( $result->toArray() )->toEqual( $s->toArray() );
+        } );
+
+    } );
+
+
+    it( 'has builder-style setters', function(): void {
+
+        $now = \time();
+
+        $s = ( new Session( '1', [], true, $now, $now, $now ) )
+            ->clone()
+            ->withData( [ 'hello' => 'world' ] )
+            ->withActive( false )
+            ->withExpiration( $now + 1 )
+            ->withUpdate( $now - 1 )
+            ->withCreation( $now -2 )
+            ;
+
+        expect( $s->sid )->toEqual( '1' );
+        expect( $s->data )->toEqual( [ 'hello' => 'world' ] );
+        expect( $s->active )->toEqual( false );
+        expect( $s->expiration )->toEqual( $now + 1 );
+        expect( $s->update )->toEqual( $now - 1 );
+        expect( $s->creation )->toEqual( $now - 2 );
+    } );
+
 
 } );

@@ -3,194 +3,261 @@ declare(strict_types=1);
 
 namespace phputil\session;
 
+// use NoDiscard; // Needs PHP 8.5+
+
 /**
- * Session
+ * Session data and basic behavior.
  *
  * @author Thiago Delgado Pinto
  */
 class Session {
 
-    private ?SessionData $data = null;
-    private ?string $id = null;
+    public int $expiration = 0;
+    public int $creation = 0;
+    public int $update = 0;
 
+    /**
+     * Constructor
+     *
+     * @param string  $sid                  Session id
+     * @param array<string,mixed>  $data    Session data
+     * @param bool $active                  Active flag
+     * @param int  $expiration              Expiration in UNIX timestamp
+     * @param int  $creation                Creation in UNIX timestamp
+     * @param int  $update                  Update in UNIX timestamp
+     */
     public function __construct(
-        private readonly SessionIdTransport $idTransport,
-        private readonly SessionStorage $storage,
-        private readonly SessionIdGenerator $idGenerator,
-        private readonly ActionForExpiredSessions $actionForExpiredSessions = ActionForExpiredSessions::DELETE_ALL,
-        private readonly int $defaultExpirationSeconds = 86400, // one day (60 * 60 * 24)
+        public readonly string $sid,
+        public array $data = [],
+        public bool $active = true,
+        ?int $expiration = null,
+        ?int $creation = null,
+        ?int $update = null,
     ) {
-    }
-
-    /**
-     * Starts the session.
-     *
-     * @param \phputil\session\SessionData|null $sessionDataIfNew  Session data in case a new session is created. Optional.
-     * @param bool $forceNewSessionId                              Flag to force the creation of a new session. Optional.
-     * @param array<string,mixed> $idWriteOptions                  Write options for the session id handler. Optional.
-     * @return \phputil\session\SessionData                        The session data.
-     *
-     * @throws \phputil\session\SessionStorageException  In case of a storage problem.
-     */
-    public function start(
-        ?SessionData $sessionDataIfNew = null,
-        bool $forceNewSessionId = false,
-        array $idWriteOptions = [],
-        int $now = ALIAS_TO_NOW,
-    ): SessionData {
-
-        fixAliasToNow( $now );
-
-        switch ( $this->actionForExpiredSessions ) {
-            case ActionForExpiredSessions::DELETE_ALL: $this->storage->deleteAllExpired( $now ); break;
-            case ActionForExpiredSessions::INACTIVATE_ALL: $this->storage->inactivateAllExpired( $now ); break;
-        }
-
-        $this->id = $this->idTransport->read();
-
-        if ( ! $forceNewSessionId && $this->id !== null ) { // Session Id sent
-            $this->data = $this->storage->read( $this->id ); // Get fresh data
-        }
-
-        // No session id sent OR no data stored for the sent id
-        if ( $forceNewSessionId || $this->id === null || $this->data === null ) {
-
-            $expiration = $now;
-            if ( $this->defaultExpirationSeconds < 0 ) { // It wants to create an expired session?
-                $expiration -= 1; // sec
-            } else {
-                $expiration += $this->defaultExpirationSeconds; // Add the expiration seconds
-            }
-
-            if ( $sessionDataIfNew !== null ) {
-                $expiration = $sessionDataIfNew->expiration;
-            }
-
-            $this->id = $this->idGenerator->generate(); // Generate a new id
-            $this->idTransport->write( $this->id, $expiration, $idWriteOptions ); // Publish the new session id
-
-            $this->data = $sessionDataIfNew ?: new SessionData( [], $expiration ); // New data
-
-            $this->storage->write( $this->id, $this->data ); // Write the session
-
-            return $this->data;
-        }
-
-        return $this->data;
-    }
-
-    public function getId(): ?string {
-        return $this->id;
-    }
-
-    /**
-     * Gets the session data.
-     *
-     * @return \phputil\session\SessionData|null
-     */
-    public function getData(): ?SessionData {
-        return $this->data;
-    }
-
-    /**
-     * Updates the session data.
-     *
-     * @param \phputil\session\SessionData $data Session data.
-     *
-     * @throws \phputil\session\SessionException         Whether the session is not started.
-     * @throws \phputil\session\SessionStorageException  In case of a storage problem.
-     */
-    public function updateData( SessionData $data ): void {
-        $this->checkIfSessionHasId();
-        $this->storage->write( $this->id, $data );
-        $this->data = $data; // After writing
-    }
-
-    /**
-     * Postpones the session expiration.
-     *
-     * @param int $expiration               New expiration timestamp.
-     * @param array $idWriteOptions         Write options for the session id handler. Optional. Empty by default.
-     * @param int $update                   New value for `SessionData`'s `update`. Optional. It defaults to the current timestamp.
-     *
-     * @throws \phputil\session\SessionException             If the session it not started.
-     * @throws \phputil\session\SessionStorageException      In case of a storage problem.
-     * @throws \phputil\session\SessionTransportException    If it could not postpone the expiration in the session id handler.
-     */
-    public function postponeExpirationTo( int $expiration, array $idWriteOptions = [], int $update = ALIAS_TO_NOW ): void {
-
-        fixAliasToNow( $update );
-
-        $this->checkIfSessionHasId();
-        $this->checkIfSessionHasData();
-
-        $this->data->expiration = $expiration;
-        $this->data->update = $update;
-
-        $this->updateData( $this->data );
-        $this->idTransport->write( $this->id, $expiration, $idWriteOptions );
-    }
-
-    /**
-     * Destroys the session.
-     *
-     * @param array $idDeleteOptions Deletion options for the session id handler.
-     *
-     * @throws \phputil\session\SessionException             If the session it not started.
-     * @throws \phputil\session\SessionStorageException      In case of a storage problem.
-     * @throws \phputil\session\SessionTransportException    If it could not destroy the session id with its handler.
-     */
-    public function destroy( array $idDeleteOptions = [] ): void {
-        $this->checkIfSessionHasId();
-
-        $this->storage->delete( $this->id );
-        $this->idTransport->delete( $this->id, $idDeleteOptions );
-
-        $this->id = null;
-        $this->data = null;
-    }
-
-    /**
-     * Regenerates the session id.
-     *
-     * It destroys the old session id and make a new one, preserving the data as is.
-     *
-     * @param array $idDeleteOptions    Id deletion options. Optional.
-     * @param array $idWriteOptions     Id write options. Optional.
-     * @return \phputil\session\SessionData
-     *
-     * @throws \phputil\session\SessionException             If the session it not started.
-     * @throws \phputil\session\SessionStorageException      In case of a storage problem.
-     * @throws \phputil\session\SessionTransportException    If it could not destroy or write the session id.
-     */
-    public function regenerateId( array $idDeleteOptions = [], array $idWriteOptions = [] ): SessionData {
-        $this->checkIfSessionHasData();
-        $sessionDataReference = $this->data; // It does not need to clone, since it keeps a reference
-        $this->destroy( $idDeleteOptions ); // It makes the current sessionData to become null
-        return $this->start( $sessionDataReference, true, $idWriteOptions );
-    }
-
-    /**
-     * Checks the session id.
-     *
-     * @throws \phputil\session\SessionException If the session id is null.
-     */
-    protected function checkIfSessionHasId(): void {
-        if ( $this->id === null ) {
-            throw new SessionException( 'Session has no id. Please make sure it is started.' );
-        }
+        $now = \time();
+        $this->expiration = $expiration ?? $now;
+        $this->creation = $creation ?? $now;
+        $this->update = $update ?? $now;
     }
 
 
     /**
-     * Checks the session data.
+     * Returns `true` if the session is active and not expired, `false` otherwise.
      *
-     * @throws \phputil\session\SessionException If the session data is null.
+     * @param int|null $now Current timestamp. If `null`, it receives the current time.
+     * @return bool
      */
-    protected function checkIfSessionHasData(): void {
-        if ( $this->data === null ) {
-            throw new SessionException( 'Session has no data. Please make sure it is started.' );
-        }
+    public function isGood( ?int $now = null ): bool {
+        return $this->active && ! $this->isExpired( $now );
+    }
+
+
+    /**
+     * Returns `true` if the session is expired, `false` otherwise.
+     *
+     * @param int|null $now Current timestamp. If `null`, it receives the current time.
+     * @return bool
+     */
+    public function isExpired( ?int $now = null ): bool {
+        $now ??= \time();
+        return $now >= $this->expiration;
+    }
+
+
+    /**
+     * Returns the seconds since the update timestamp. Useful for determining user inactivity.
+     *
+     * @param int|null $now
+     * @return int
+     */
+    public function secondsSinceUpdate( ?int $now = null ): int {
+        $now ??= \time();
+        return $now - $this->update;
+    }
+
+
+    /**
+     * Returns the minutes since the update timestamp. Useful for determining user inactivity.
+     *
+     * @param int|null $now
+     * @return int
+     */
+    public function minutesSinceUpdate( ?int $now = null ): int {
+        return \intdiv( $this->secondsSinceUpdate( $now ), 60 );
+    }
+
+
+    /**
+     * Returns the seconds to expire.
+     *
+     * @param int|null $now
+     * @return int
+     */
+    public function secondsToExpire( ?int $now = null ): int {
+        $now ??= \time();
+        return $now - $this->expiration;
+    }
+
+
+    /**
+     * Returns the minutes to expire.
+     *
+     * @param int|null $now
+     * @return int
+     */
+    public function minutesToExpire( ?int $now = null ): int {
+        return \intdiv( $this->secondsToExpire( $now ), 60 );
+    }
+
+
+    /**
+     * Returns the session data with the given key, or `null` if not found.
+     *
+     * @param string $key Key
+     * @return mixed
+     */
+    public function getData( string $key ): mixed {
+        return $this->data[ $key ] ?? null;
+    }
+
+
+    //
+    // Builder-style methods
+    //
+
+    /**
+     * Sets `data` value.
+     *
+     * @param array<string,mixed> $data
+     * @return static
+     */
+    public function withData( array $data ): static {
+        $this->data = $data;
+        return $this;
+    }
+
+
+    /**
+     * Sets `active` value.
+     *
+     * @param bool $value
+     * @return static
+     */
+    public function withActive( bool $value ): static {
+        $this->active = $value;
+        return $this;
+    }
+
+
+    /**
+     * Sets `expiration` value.
+     *
+     * @param int $value
+     * @return static
+     */
+    public function withExpiration( int $value ): static {
+        $this->expiration = $value;
+        return $this;
+    }
+
+
+    /**
+     * Sets `creation` value.
+     *
+     * @param int $value
+     * @return static
+     */
+    public function withCreation( int $value ): static {
+        $this->creation = $value;
+        return $this;
+    }
+
+
+    /**
+     * Sets `update` value.
+     *
+     * @param int $value
+     * @return static
+     */
+    public function withUpdate( int $value ): static {
+        $this->update = $value;
+        return $this;
+    }
+
+    //
+    // Other setter methods
+    //
+
+    /**
+     * Sets a certain key of `data` with the given value.
+     *
+     * @param string $key Key
+     * @param mixed $value Value
+     * @return static
+     */
+    public function setData( string $key, mixed $value ): static {
+        $this->data[ $key ] = $value;
+        return $this;
+    }
+
+    /**
+     * Changes the `update` value.
+     *
+     * @param int|null $update New `update` value. If `null`, it receives the current time.
+     * @return static
+     */
+    // #[NoDiscard]
+    public function touch( ?int $update = null ): static {
+        $this->update = $update ?? \time();
+        return $this;
+    }
+
+    /**
+     * Add the given seconds to the `expiration` value.
+     *
+     * @param int  $secondsToAdd Seconds to add to `expiration`.
+     * @return static
+     */
+    // #[NoDiscard]
+    public function postpone( int $secondsToAdd ): static {
+        $this->expiration += $secondsToAdd;
+        return $this;
+    }
+
+
+    /**
+     * Changes `active` to false.
+     *
+     * @return static
+     */
+    // #[NoDiscard]
+    public function inactivate(): static {
+        $this->active = false;
+        return $this;
+    }
+
+    //
+    // Conversion
+    //
+
+    /**
+     * Returns the session data as an array.
+     *
+     * @return array{sid: string, data: array<string,mixed>, active: bool, expiration: int, creation: int, update: int}
+     */
+    public function toArray(): array {
+        /** @var array{sid: string, data: array<string,mixed>, active: bool, expiration: int, creation: int, update: int} */
+        $arr = \get_object_vars( $this );
+        return $arr;
+    }
+
+    /**
+     * Returns a new, a deep copy of the session.
+     *
+     * @return static
+     */
+    public function clone(): static {
+        return new static( $this->sid, $this->data, $this->active, $this->expiration, $this->creation, $this->update );
     }
 
 }

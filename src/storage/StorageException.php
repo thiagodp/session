@@ -8,4 +8,4 @@ namespace phputil\session;
  *
  * @author Thiago Delgado Pinto
  */
-class SessionStorageException extends SessionException {}
+class StorageException extends SessionException {}

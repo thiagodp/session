@@ -4,18 +4,18 @@ declare(strict_types=1);
 namespace phputil\session;
 
 /**
- * Session Id generator.
+ * Id generator.
  *
  * @author Thiago Delgado Pinto
  */
-interface SessionIdGenerator {
+interface IdGenerator {
 
     const DEFAULT_ID_LENGTH = 32;
     const MINIMUM_ID_LENGTH = 16;
 
 
     /**
-     * Returns a new, unique session id.
+     * Returns a new, unique id.
      *
      * @return string
      */

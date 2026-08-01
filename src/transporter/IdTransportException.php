@@ -4,8 +4,8 @@ declare(strict_types=1);
 namespace phputil\session;
 
 /**
- * Session transport exception.
+ * Session id transport exception.
  *
  * @author Thiago Delgado Pinto
  */
-class SessionTransportException extends SessionException {}
+class IdTransportException extends SessionException {}
