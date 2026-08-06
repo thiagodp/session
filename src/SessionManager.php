@@ -217,7 +217,7 @@ class SessionManager {
 
         $this->idTransporter->invalidate( $session->sid, $sessionInvalidationOptions );
 
-        $inactiveSession = $session->inactivate( $this->clock->now() );
+        $inactiveSession = $session->inactivate()->touch( $this->clock->now() );
         $this->storage->write( $inactiveSession );
 
         return $inactiveSession;

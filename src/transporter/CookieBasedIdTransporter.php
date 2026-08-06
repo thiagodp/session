@@ -94,8 +94,9 @@ class CookieBasedIdTransporter implements IdTransporter {
      * @return bool
      */
     public function detectHttps(): bool {
-        if ( is_callable( $this->httpsDetector ) ) {
-            return (bool) call_user_func( $this->httpsDetector );
+        if ( $this->httpsDetector !== null ) {
+            /** @phpstan-ignore-next-line */
+            return \call_user_func( $this->httpsDetector );
         }
         return $this->isUsingHttps();
     }
@@ -106,14 +107,13 @@ class CookieBasedIdTransporter implements IdTransporter {
      * @return bool
      */
     public function isUsingHttps(): bool {
-        if ( ! isset( $_SERVER ) ) {
-            return false;
-        }
         return ( $_SERVER['HTTPS'] ?? 'off' ) != 'off'
             || ( $_SERVER['SERVER_PORT'] ?? 80 ) == 443
             || ( $_SERVER['REQUEST_SCHEME'] ?? 'http' ) == 'https'
             // Behind Load Balancers like AWS ELB ?
+            /** @phpstan-ignore-next-line */
             || strtolower( $_SERVER['HTTP_X_FORWARDED_PROTO'] ?? 'http' ) == 'https'
+            /** @phpstan-ignore-next-line */
             || strtolower( $_SERVER['HTTP_X_FORWARDED_SSL'] ?? 'off' ) == 'on'
             ;
     }

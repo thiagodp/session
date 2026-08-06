@@ -8,7 +8,7 @@ namespace phputil\session;
  *
  * @author Thiago Delgado Pinto
  */
-class CookieOptions {
+final class CookieOptions {
 
     public string $domain = '';
     public string $path = '';

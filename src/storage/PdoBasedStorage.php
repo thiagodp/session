@@ -144,6 +144,7 @@ class PdoBasedStorage implements Storage {
             }
 
             $session = call_user_func( $this->recordToSessionConverter, $r );
+
             if ( ! is_array( $session->data ) ) {
                 throw new StorageException( 'The defined record-to-session converter did not convert the record string into an array' );
             }

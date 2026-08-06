@@ -26,7 +26,7 @@ class Session {
      * @param int  $creation                Creation in UNIX timestamp
      * @param int  $update                  Update in UNIX timestamp
      */
-    public function __construct(
+    final public function __construct(
         public readonly string $sid,
         public array $data = [],
         public bool $active = true,

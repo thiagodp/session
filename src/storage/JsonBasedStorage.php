@@ -137,10 +137,8 @@ class JsonBasedStorage implements Storage {
             return null;
         }
 
-
         try {
-            /** @var array<string, array{sid?: string, data?: array, active?: bool, expiration?: int, creation?: int, update?: int}> */
-            // /** @phpstan-ignore-next-line */
+            /** @var array<string, array{sid?: string, data?: array<string|mixed>, active?: bool, expiration?: int, creation?: int, update?: int}> $arr */
             $arr = (array) json_decode( $content, true, 512, \JSON_THROW_ON_ERROR );
         } catch ( \Throwable $e ) {
             throw new StorageException( 'Error converting the objects from JSON: ' . $e->getMessage() );
@@ -148,7 +146,9 @@ class JsonBasedStorage implements Storage {
 
         /** @var array<string,\phputil\session\Session> */
         $objects = [];
+
         foreach ( $arr as $key => &$sessionArray ) {
+            /** @phpstan-ignore-next-line */
             $objects[ $key ] = $this->createSessionFromArray( $sessionArray, $this->clock->now() );
             unset( $arr[ $key ] ); // free memory
         }
@@ -177,26 +177,17 @@ class JsonBasedStorage implements Storage {
     /**
      * Creates a `Session` object from an array.
      *
-     * @param array{sid?: string, data?: array, active?: bool, expiration?: int, creation?: int, update?: int} $arr Input array
+     * @param array{sid?: string, data?: array<string,mixed>, active?: bool, expiration?: int, creation?: int, update?: int} $arr Input array
      * @param int|null $now Value assumed for `expiration`, `creation` and `update` when not given or invalid. Optional. By default it assumes the current timestamp.
      * @return \phputil\session\Session
      *
      * @throws \phputil\session\StorageException In case of invalid input data.
-     *
-     * @phpstan-ignore-next-line
      */
     public function createSessionFromArray( array $arr, ?int $now = null ): Session {
 
-        if ( ! isset( $arr[ 'sid' ] ) || ! is_string( $arr[ 'sid' ] ) ) {
-            throw new SessionException( 'The session array must have a key named "sid" with a string value.' );
+        if ( ! isset( $arr[ 'sid' ] ) || ! is_string( $arr[ 'sid' ] ) || empty( $arr[ 'sid' ] ) ) {
+            throw new SessionException( 'The session array must have a key named "sid" with a non-empty string value.' );
         }
-
-        $integerFrom = function( array &$a, string $key, int $default ): int {
-            if ( ! isset( $a[ $key ] ) || ! is_numeric( $a[ $key ] ) ) {
-                return $default;
-            }
-            return (int) $a[ $key ];
-        };
 
         $now ??= \time();
 
@@ -204,9 +195,9 @@ class JsonBasedStorage implements Storage {
 
         $active = ( $arr[ 'active' ] ?? '0' ) == 1;
 
-        $expiration = $integerFrom( $arr, 'expiration', $now );
-        $creation = $integerFrom( $arr, 'creation', $now );
-        $update = $integerFrom( $arr, 'update', $now );
+        $expiration = isset( $arr['expiration'] ) && is_numeric( $arr['expiration'] ) ? (int) $arr['expiration'] : $now;
+        $creation = isset( $arr['creation'] ) && is_numeric( $arr['creation'] ) ? (int) $arr['creation'] : $now;
+        $update = isset( $arr['update'] ) && is_numeric( $arr['update'] ) ? (int) $arr['update'] : $now;
 
         return new Session( $arr[ 'sid' ], $data, $active, $expiration, $creation, $update );
     }
@@ -235,7 +226,7 @@ class JsonBasedStorage implements Storage {
                 $changeCount++;
 
                 if ( $inactivate ) {
-                    $this->objects[ $key ] = $obj->inactivate( $now );
+                    $this->objects[ $key ] = $obj->inactivate()->touch( $now );
                 }
 
                 if ( $remove ) {
