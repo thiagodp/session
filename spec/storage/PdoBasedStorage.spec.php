@@ -3,7 +3,9 @@ declare( strict_types=1 );
 
 namespace phputil\session;
 
-use function Kahlan\{afterAll, beforeAll, beforeEach, describe, it, expect};
+use function Kahlan\{afterAll, allow, beforeAll, beforeEach, describe, it, expect};
+use Kahlan\Plugin\Double;
+
 
 /** @author Thiago Delgado Pinto */
 describe( PdoBasedStorage::class, function(): void {
@@ -35,7 +37,70 @@ describe( PdoBasedStorage::class, function(): void {
     } );
 
 
+    describe( '#detectIdentifierWrapper', function (): void {
+
+        beforeEach( function (): void {
+            $this->pdoMock = Double::instance( [
+                'extends' => \PDO::class,
+                'methods' => ['__construct'], // <- important
+            ] );
+        } );
+
+        it( 'detects the identifier for MySQL', function (): void {
+
+            allow( $this->pdoMock )->toReceive( 'getAttribute' )->andReturn( 'mysql' );
+
+            $storage = new PdoBasedStorage( $this->pdoMock );
+            $wrapper = $storage->detectIdentifierWrapper();
+            expect( $wrapper )->toEqual( PdoBasedStorage::BACKTICK_WRAPPER );
+        } );
+
+
+        it( 'detects the identifier for SQLite', function (): void {
+
+            allow( $this->pdoMock )->toReceive( 'getAttribute' )->andReturn( 'sqlite' );
+
+            $storage = new PdoBasedStorage( $this->pdoMock );
+            $wrapper = $storage->detectIdentifierWrapper();
+            expect( $wrapper )->toEqual( PdoBasedStorage::BACKTICK_WRAPPER );
+        } );
+
+
+        it( 'detects the identifier for PostgreSQL', function (): void {
+
+            allow( $this->pdoMock )->toReceive( 'getAttribute' )->andReturn( 'pgsql' );
+
+            $storage = new PdoBasedStorage( $this->pdoMock );
+            $wrapper = $storage->detectIdentifierWrapper();
+            expect( $wrapper )->toEqual( '"' );
+        } );
+
+    } );
+
+
+    describe( '#adaptWrapper', function (): void {
+
+        it( 'converts backticks to the detected identifier wrapper', function (): void {
+
+            $pdoMock = Double::instance( [
+                'extends' => \PDO::class,
+                'methods' => ['__construct'], // <- important
+            ] );
+
+            allow( $pdoMock )->toReceive( 'getAttribute' )->andReturn( 'pgsql' );
+
+            $storage = new PdoBasedStorage( $pdoMock );
+
+            $sql = $storage->adaptWrapper( 'SELECT `foo` FROM `bar`' );
+
+            expect( $sql )->toEqual( 'SELECT "foo" FROM "bar"' );
+        } );
+
+    } );
+
+
     it( 'can write and read session data', function (): void {
+
         $storage = new PdoBasedStorage( $this->pdo );
 
         $now = \time();
@@ -78,49 +143,134 @@ describe( PdoBasedStorage::class, function(): void {
     } );
 
 
-    it( 'can update the session id', function (): void {
-        $storage = new PdoBasedStorage( $this->pdo );
+    describe( '#write', function(): void {
 
-        $now = \time();
-        $oldSessionId = 'A1';
-        $session = new Session( $oldSessionId, [ 'foo' => 'bar' ], true, $now, $now, $now );
+        it( 'throws only StorageException', function(): void {
 
-        $storage->write( $session );
+            $pdoMock = Double::instance( [
+                'extends' => \PDO::class,
+                'methods' => ['__construct'], // <- important
+                'fakeMethods' => [
+                    'getAttribute' => fn( mixed $key ) => 'sqlite',
+                    'prepare' => fn( string $sql, mixed ...$args ) =>  throw new \PDOException( 'Oouch' )
+                ]
+            ] );
 
-        $newSessionId = 'A2';
-        $oldWasfound = $storage->updateSessionId( $oldSessionId, $newSessionId );
+            $storage = new PdoBasedStorage( $pdoMock );
 
-        $newSession = $storage->read( $newSessionId );
+            expect( function() use ( $storage ): void {
 
-        expect( $oldWasfound )->toBeTruthy();
-        expect( $newSession->sid )->toEqual( $newSessionId );
+                $storage->write( new Session( 'Id' ) );
+
+            } )->toThrow( new StorageException() );
+        } );
+
     } );
 
 
-    it( 'can update a session for postponing it', function (): void {
-        $storage = new PdoBasedStorage( $this->pdo );
+    describe( '#updateSessionId', function(): void {
 
-        $now = \time();
-        $sessionId = 'A3';
-        $session = new Session( $sessionId, [ 'foo' => 'bar' ], true, $now, $now, $now );
+        it( 'returns true when the session is found to update', function (): void {
+            $storage = new PdoBasedStorage( $this->pdo );
 
-        $storage->write( $session );
+            $now = \time();
+            $oldSessionId = 'A1';
+            $session = new Session( $oldSessionId, [ 'foo' => 'bar' ], true, $now, $now, $now );
 
-        $postponedSession = $session->clone()->postpone( 10 )->touch( $now - 1 );
+            $storage->write( $session );
 
-        $found = $storage->updateForPostponing( $postponedSession ); // write
+            $newSessionId = 'A2';
+            $found = $storage->updateSessionId( $oldSessionId, $newSessionId );
 
-        $readSession = $storage->read( $session->sid );
+            $newSession = $storage->read( $newSessionId );
 
-        expect( $found )->toBeTruthy();
+            expect( $found )->toBeTruthy();
+            expect( $newSession->sid )->toEqual( $newSessionId );
+        } );
 
-        expect( $readSession->expiration )->toEqual( $postponedSession->expiration );
-        expect( $readSession->update )->toEqual( $postponedSession->update );
 
-        expect( $readSession->expiration )->toEqual( $now + 10 );
-        expect( $readSession->update )->toEqual( $now - 1 );
+        it( 'returns false when the session is not found', function (): void {
+            $storage = new PdoBasedStorage( $this->pdo );
+
+            $found = $storage->updateSessionId( 'Old', 'New' );
+
+            expect( $found )->toBeFalsy();
+        } );
+
+
+        it( 'throws only StorageException', function(): void {
+
+            $pdoMock = Double::instance( [
+                'extends' => \PDO::class,
+                'methods' => ['__construct'], // <- important
+                'fakeMethods' => [
+                    'getAttribute' => fn( mixed $key ) => 'sqlite',
+                    'prepare' => fn( string $sql, mixed ...$args ) =>  throw new \PDOException( 'Oouch' )
+                ]
+            ] );
+
+            // allow( $pdoMock )->toReceive( 'getAttribute' )->andReturn( 'sqlite' );
+
+            $storage = new PdoBasedStorage( $pdoMock );
+
+            expect( function() use ( $storage ): void {
+
+                $storage->updateSessionId( 'Old', 'New' );
+
+            } )->toThrow( new StorageException() );
+        } );
+
     } );
 
+
+    describe( '#updateForPostponing', function(): void {
+
+        it( 'can update a session for postponing it', function (): void {
+            $storage = new PdoBasedStorage( $this->pdo );
+
+            $now = \time();
+            $sessionId = 'A3';
+            $session = new Session( $sessionId, [ 'foo' => 'bar' ], true, $now, $now, $now );
+
+            $storage->write( $session );
+
+            $postponedSession = $session->clone()->postpone( 10 )->touch( $now - 1 );
+
+            $found = $storage->updateForPostponing( $postponedSession ); // write
+
+            $readSession = $storage->read( $session->sid );
+
+            expect( $found )->toBeTruthy();
+
+            expect( $readSession->expiration )->toEqual( $postponedSession->expiration );
+            expect( $readSession->update )->toEqual( $postponedSession->update );
+
+            expect( $readSession->expiration )->toEqual( $now + 10 );
+            expect( $readSession->update )->toEqual( $now - 1 );
+        } );
+
+
+        it( 'throws only StorageException', function(): void {
+
+            $pdoMock = Double::instance( [
+                'extends' => \PDO::class,
+                'methods' => ['__construct'], // <- important
+                'fakeMethods' => [
+                    'getAttribute' => fn( mixed $key ) => 'sqlite',
+                    'prepare' => fn( string $sql, mixed ...$args ) =>  throw new \PDOException( 'Oouch' )
+                ]
+            ] );
+
+            $storage = new PdoBasedStorage( $pdoMock );
+
+            expect( function() use ( $storage ): void {
+
+                $storage->updateForPostponing( new Session( 'Id' ) );
+
+            } )->toThrow( new StorageException() );
+        } );
+
+    } );
 
     describe( '#delete', function (): void {
 
@@ -149,48 +299,119 @@ describe( PdoBasedStorage::class, function(): void {
             expect( $result )->toBeFalsy();
         } );
 
+
+        it( 'throws only StorageException', function(): void {
+
+            $pdoMock = Double::instance( [
+                'extends' => \PDO::class,
+                'methods' => ['__construct'], // <- important
+                'fakeMethods' => [
+                    'getAttribute' => fn( mixed $key ) => 'sqlite',
+                    'prepare' => fn( string $sql, mixed ...$args ) =>  throw new \PDOException( 'Oouch' )
+                ]
+            ] );
+
+            $storage = new PdoBasedStorage( $pdoMock );
+
+            expect( function() use ( $storage ): void {
+
+                $storage->delete( 'Id' );
+
+            } )->toThrow( new StorageException() );
+        } );
+
     } );
 
 
 
-    it( 'can delete all expired', function (): void {
-        $storage = new PdoBasedStorage( $this->pdo );
+    describe( '#deleteAllExpired', function(): void {
 
-        $now = \time();
+        it( 'can delete all expired sessions', function (): void {
+            $storage = new PdoBasedStorage( $this->pdo );
 
-        $sessions = [
-            new Session( 'a', [ 'foo' => 'A' ], true, $now, $now, $now ), // Expired
-            new Session( 'b', [ 'foo' => 'B' ], true, $now + 1, $now, $now ), // NOT expired
-            new Session( 'c', [ 'foo' => 'C' ], true, $now, $now, $now ), // Expired
-        ];
+            $now = \time();
 
-        foreach ( $sessions as $s ) {
-            $storage->write( $s );
-        }
+            $sessions = [
+                new Session( 'a', [ 'foo' => 'A' ], true, $now, $now, $now ), // Expired
+                new Session( 'b', [ 'foo' => 'B' ], true, $now + 1, $now, $now ), // NOT expired
+                new Session( 'c', [ 'foo' => 'C' ], true, $now, $now, $now ), // Expired
+            ];
 
-        $result = $storage->deleteAllExpired( $now );
-        expect( $result )->toEqual( 2 );
+            foreach ( $sessions as $s ) {
+                $storage->write( $s );
+            }
+
+            $result = $storage->deleteAllExpired( $now );
+            expect( $result )->toEqual( 2 );
+        } );
+
+
+        it( 'throws only StorageException', function(): void {
+
+            $pdoMock = Double::instance( [
+                'extends' => \PDO::class,
+                'methods' => ['__construct'], // <- important
+                'fakeMethods' => [
+                    'getAttribute' => fn( mixed $key ) => 'sqlite',
+                    'prepare' => fn( string $sql, mixed ...$args ) =>  throw new \PDOException( 'Oouch' )
+                ]
+            ] );
+
+            $storage = new PdoBasedStorage( $pdoMock );
+
+            expect( function() use ( $storage ): void {
+
+                $storage->deleteAllExpired();
+
+            } )->toThrow( new StorageException() );
+        } );
+
     } );
 
 
+    describe( '#inactivateAllExpired', function(): void {
 
-    it( 'can inactivate all expired', function (): void {
-        $storage = new PdoBasedStorage( $this->pdo );
 
-        $now = \time();
+        it( 'can inactivate all expired', function (): void {
+            $storage = new PdoBasedStorage( $this->pdo );
 
-        $sessions = [
-            new Session( 'd', [ 'foo' => 'D' ], true, $now, $now, $now ), // Expired
-            new Session( 'e', [ 'foo' => 'E' ], true, $now + 1, $now, $now ), // NOT expired
-            new Session( 'f', [ 'foo' => 'F' ], true, $now, $now, $now ), // Expired
-        ];
+            $now = \time();
 
-        foreach ( $sessions as $s ) {
-            $storage->write( $s );
-        }
+            $sessions = [
+                new Session( 'd', [ 'foo' => 'D' ], true, $now, $now, $now ), // Expired
+                new Session( 'e', [ 'foo' => 'E' ], true, $now + 1, $now, $now ), // NOT expired
+                new Session( 'f', [ 'foo' => 'F' ], true, $now, $now, $now ), // Expired
+            ];
 
-        $result = $storage->inactivateAllExpired( $now );
-        expect( $result )->toEqual( 2 );
+            foreach ( $sessions as $s ) {
+                $storage->write( $s );
+            }
+
+            $result = $storage->inactivateAllExpired( $now );
+            expect( $result )->toEqual( 2 );
+        } );
+
+
+        it( 'throws only StorageException', function(): void {
+
+            $pdoMock = Double::instance( [
+                'extends' => \PDO::class,
+                'methods' => ['__construct'], // <- important
+                'fakeMethods' => [
+                    'getAttribute' => fn( mixed $key ) => 'sqlite',
+                    'prepare' => fn( string $sql, mixed ...$args ) =>  throw new \PDOException( 'Oouch' )
+                ]
+            ] );
+
+            $storage = new PdoBasedStorage( $pdoMock );
+
+            expect( function() use ( $storage ): void {
+
+                $storage->inactivateAllExpired();
+
+            } )->toThrow( new StorageException() );
+        } );
+
     } );
 
 

@@ -26,6 +26,10 @@ use function call_user_func;
  */
 class PdoBasedStorage implements Storage {
 
+    protected final string $identifierWrapper;
+
+    const BACKTICK_WRAPPER = '`';
+
     /**
      * Constructor
      *
@@ -40,6 +44,48 @@ class PdoBasedStorage implements Storage {
         private readonly ?Closure $sessionToRecordConverter = null,
         private readonly ?Closure $recordToSessionConverter = null,
     ) {
+        $this->identifierWrapper = $this->detectIdentifierWrapper();
+    }
+
+
+    /**
+     * Returns the database driver name.
+     *
+     * @return string
+     */
+	public function driverName(): string {
+		return $this->pdo->getAttribute( constant( 'PDO::ATTR_DRIVER_NAME' ) );
+	}
+
+
+    /**
+     * Returns the identifier (name) wrapper according to the driver name.
+     *
+     * For instance, MySQL uses '`' while PostgreSQL uses '"'.
+     *
+     * @return string
+     */
+    public function detectIdentifierWrapper(): string {
+        return match ( $this->driverName() ) {
+            'mysql', 'sqlite' => self::BACKTICK_WRAPPER,
+            default => '"'
+        };
+    }
+
+
+    /**
+     * Changes the SQL wrapper if needed. It assumes that the given SQL uses backtick (`) wrappers.
+     *
+     * @param string $sql
+     * @return string
+     */
+    public function adaptWrapper( string $sql ): string {
+
+        if ( $this->identifierWrapper != self::BACKTICK_WRAPPER ) {
+            return str_replace( self::BACKTICK_WRAPPER, $this->identifierWrapper, $sql );
+        }
+
+        return $sql;
     }
 
 
@@ -84,7 +130,7 @@ class PdoBasedStorage implements Storage {
 
 
     protected function getSelectSql( Schema $sc ): string {
-        return <<<SQL
+        $sql = <<<SQL
             SELECT
                 `{$sc->sid}` AS `sid`,
                 `{$sc->data}` AS `data`,
@@ -95,11 +141,13 @@ class PdoBasedStorage implements Storage {
             FROM `{$sc->tableName}`
             WHERE `{$sc->sid}` = ?
         SQL;
+
+        return $this->adaptWrapper( $sql );
     }
 
 
     protected function getUpdateSql( Schema $sc ): string {
-        return <<<SQL
+        $sql = <<<SQL
             UPDATE `{$sc->tableName}` SET
                 `{$sc->data}` = :data,
                 `{$sc->active}` = :active,
@@ -108,16 +156,20 @@ class PdoBasedStorage implements Storage {
                 `{$sc->update}` = :update
             WHERE `{$sc->sid}` = :sid
         SQL;
+
+        return $this->adaptWrapper( $sql );
     }
 
 
     protected function getInsertSql( Schema $sc ): string {
-        return <<<SQL
+        $sql = <<<SQL
             INSERT INTO `{$sc->tableName}`
                 ( `{$sc->sid}`, `{$sc->data}`, `{$sc->active}`, `{$sc->expiration}`, `{$sc->creation}`, `{$sc->update}` )
             VALUES
                 ( :sid, :data, :active, :expiration, :creation, :update )
         SQL;
+
+        return $this->adaptWrapper( $sql );
     }
 
     //
@@ -200,6 +252,7 @@ class PdoBasedStorage implements Storage {
 
         $sc = $this->schema;
         $sql = "UPDATE `{$sc->tableName}` SET `{$sc->sid}` = :newSID WHERE `{$sc->sid}` = :oldSID";
+        $sql = $this->adaptWrapper( $sql );
 
         try {
             $ps = $this->pdo->prepare( $sql );
@@ -221,6 +274,7 @@ class PdoBasedStorage implements Storage {
 
         $sc = $this->schema;
         $sql = "UPDATE `{$sc->tableName}` SET `{$sc->expiration}` = :expiration, `{$sc->update}` = :update WHERE `{$sc->sid}` = :sid";
+        $sql = $this->adaptWrapper( $sql );
 
         try {
             $ps = $this->pdo->prepare( $sql );
@@ -243,6 +297,7 @@ class PdoBasedStorage implements Storage {
 
         $sc = $this->schema;
         $sql = "DELETE FROM `{$sc->tableName}` WHERE `{$sc->sid}` = ?";
+        $sql = $this->adaptWrapper( $sql );
 
         try {
             $ps = $this->pdo->prepare( $sql );
@@ -261,6 +316,7 @@ class PdoBasedStorage implements Storage {
 
         $sc = $this->schema;
         $sql = "DELETE FROM `{$sc->tableName}` WHERE `{$sc->expiration}` <= ?";
+        $sql = $this->adaptWrapper( $sql );
 
         try {
             $ps = $this->pdo->prepare( $sql );
@@ -279,6 +335,7 @@ class PdoBasedStorage implements Storage {
 
         $sc = $this->schema;
         $sql = "UPDATE `{$sc->tableName}` SET `{$sc->active}` = 0 WHERE `{$sc->expiration}` <= ?";
+        $sql = $this->adaptWrapper( $sql );
 
         try {
             $ps = $this->pdo->prepare( $sql );
