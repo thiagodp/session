@@ -235,7 +235,7 @@ describe( Session::class, function(): void {
         it( 'changes "update"', function(): void {
             $now = \time();
             $s = new Session( '1', [], true, $now, $now, $now );
-            $s->touch( $now - 1 );
+            $s = $s->touch( $now - 1 );
             expect( $s->update )->toEqual( $now - 1 );
         } );
 
@@ -261,7 +261,7 @@ describe( Session::class, function(): void {
         it( 'changes "active"', function(): void {
             $now = \time();
             $s = new Session( '1', [], true, $now, $now, $now );
-            $s->inactivate();
+            $s = $s->inactivate();
 
             expect( $s->active )->toBeFalsy();
         } );

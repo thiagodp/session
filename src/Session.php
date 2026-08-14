@@ -6,15 +6,15 @@ namespace phputil\session;
 // use NoDiscard; // Needs PHP 8.5+
 
 /**
- * Session data and basic behavior.
+ * Immutable session, with data and related behavior.
  *
  * @author Thiago Delgado Pinto
  */
-class Session {
+readonly class Session {
 
-    public int $expiration = 0;
-    public int $creation = 0;
-    public int $update = 0;
+    public readonly int $expiration;
+    public readonly int $creation;
+    public readonly int $update;
 
     /**
      * Constructor
@@ -28,8 +28,8 @@ class Session {
      */
     final public function __construct(
         public readonly string $sid,
-        public array $data = [],
-        public bool $active = true,
+        public readonly array $data = [],
+        public readonly bool $active = true,
         ?int $expiration = null,
         ?int $creation = null,
         ?int $update = null,
@@ -131,9 +131,9 @@ class Session {
      * @param array<string,mixed> $data
      * @return static
      */
+    // #[NoDiscard]
     public function withData( array $data ): static {
-        $this->data = $data;
-        return $this;
+        return new static( $this->sid, $data, $this->active, $this->expiration, $this->creation, $this->update );
     }
 
 
@@ -143,9 +143,9 @@ class Session {
      * @param bool $value
      * @return static
      */
-    public function withActive( bool $value ): static {
-        $this->active = $value;
-        return $this;
+    // #[NoDiscard]
+    public function withActive( bool $active ): static {
+        return new static( $this->sid, $this->data, $active, $this->expiration, $this->creation, $this->update );
     }
 
 
@@ -155,9 +155,9 @@ class Session {
      * @param int $value
      * @return static
      */
-    public function withExpiration( int $value ): static {
-        $this->expiration = $value;
-        return $this;
+    // #[NoDiscard]
+    public function withExpiration( int $expiration ): static {
+        return new static( $this->sid, $this->data, $this->active, $expiration, $this->creation, $this->update );
     }
 
 
@@ -167,9 +167,9 @@ class Session {
      * @param int $value
      * @return static
      */
-    public function withCreation( int $value ): static {
-        $this->creation = $value;
-        return $this;
+    // #[NoDiscard]
+    public function withCreation( int $creation ): static {
+        return new static( $this->sid, $this->data, $this->active, $this->expiration, $creation, $this->update );
     }
 
 
@@ -179,9 +179,9 @@ class Session {
      * @param int $value
      * @return static
      */
-    public function withUpdate( int $value ): static {
-        $this->update = $value;
-        return $this;
+    // #[NoDiscard]
+    public function withUpdate( int $update ): static {
+        return new static( $this->sid, $this->data, $this->active, $this->expiration, $this->creation, $update );
     }
 
     //
@@ -195,9 +195,11 @@ class Session {
      * @param mixed $value Value
      * @return static
      */
+    // #[NoDiscard]
     public function setData( string $key, mixed $value ): static {
-        $this->data[ $key ] = $value;
-        return $this;
+        $data = $this->data; // copy
+        $data[ $key ] = $value;
+        return $this->withData( $data );
     }
 
     /**
@@ -208,8 +210,7 @@ class Session {
      */
     // #[NoDiscard]
     public function touch( ?int $update = null ): static {
-        $this->update = $update ?? \time();
-        return $this;
+        return $this->withUpdate( $update ?? \time() );
     }
 
     /**
@@ -220,8 +221,8 @@ class Session {
      */
     // #[NoDiscard]
     public function postpone( int $secondsToAdd ): static {
-        $this->expiration += $secondsToAdd;
-        return $this;
+        $newExpiration = $this->expiration + $secondsToAdd;
+        return $this->withExpiration( $newExpiration );
     }
 
 
@@ -232,8 +233,7 @@ class Session {
      */
     // #[NoDiscard]
     public function inactivate(): static {
-        $this->active = false;
-        return $this;
+        return $this->withActive( false );
     }
 
     //

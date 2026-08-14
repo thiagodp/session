@@ -14,8 +14,9 @@
 ## Features
 
 - 🧩 Easy-to-use, extensible API.
-- 💡 Manages session expiration for you - cookies and data.
+- ⏳ Manages session expiration for you - cookies and data.
 - 📦 Different session storages provided (memory, JSON file, MySQL, PostgreSQL, SQLite).
+- 🚀 Immutable session - works in highly concurrent environments
 - 🛡️ Unit tested, statically verified, created with security in mind.
 
 ## Installation
@@ -33,35 +34,29 @@ composer require phputil/session
 Creating a new session and saving some data:
 
 ```php
-$manager = createSessionManager(); // Your function, more on this later
+$sessionManager = createSessionManager(); // Your function, more on this later
 
-// Gets the current session. If it not exists, creates a new session object.
-$session = $manager->getCurrent() ?? $manager->create();
-// You can also get the current session AFTER deleting expired ones. If it not exists, creates a new session object.
-// $session = $manager->getCurrent( Cleaning::DELETE ) ?? $manager->create();
+$session = $sessionManager->getCurrent() ?? $sessionManager->create();
 
-echo 'Current session id: ', $session->sid, "\n";
+$session = $session
+    ->setData( 'user', [ 'name' => 'John Doe', 'id' => 123 ] )
+    ->setData( 'isAdmin', false );
 
-// A session has a 'data' array to store anything you need
-$session->data[ 'user' ] = [ 'name' => 'John Doe', 'id' => 123 ];
-$session->data[ 'admin' ] = false;
+$session = $sessionManager->save( $session ); // Saves and publishes the cookie
 
-// Saves the session and publishes its cookie
-$session = $manager->save( $session ); // Save() returns a new, updated session object
-
-echo 'Session updated at: ', date( 'Y-m-d H:i:s', $session->update ), "\n";
+echo 'Session ', $session->sid, ' updated at: ', date( 'Y-m-d H:i:s', $session->update ), "\n";
 ```
 
 Regenerating the session id without changing its data:
 
 ```php
-$session = $manager->regenerateId( $session->sid ); // Returns a new Session object
+$session = $sessionManager->regenerateId( $session->sid ); // Returns a new Session object
 ```
 
 Destroying an existing session:
 
 ```php
-$manager->destroy( $session ); // Removes the session data and expires its cookie
+$sessionManager->destroy( $session ); // Removes the session data and expires its cookie
 ```
 
 To creating a session manager, you can pick the needed implementations:
@@ -87,19 +82,19 @@ When creating a session, you can define how many **seconds** it will last:
 ```php
 const SESSION_DURATION_SECONDS = 60 * 60 * 24; // one day
 
-$session = $manager->create( SESSION_DURATION_SECONDS );
+$session = $sessionManager->create( SESSION_DURATION_SECONDS );
 ```
 
 But usually you will only create a session if it does _not_ exist:
 
 ```php
-$session = $manager->getCurrent() ?: $manager->create( SESSION_DURATION_SECONDS );
+$session = $sessionManager->getCurrent() ?: $sessionManager->create( SESSION_DURATION_SECONDS );
 ```
 
 ⚠️ The session cookie will only be published when the session is saved:
 
 ```php
-$manager->save( $session ); // Saves the session in the storage and publishes its cookie if needed
+$session = $sessionManager->save( $session );
 ```
 
 If can also define the cookie options:
@@ -111,7 +106,7 @@ $options = CookieOptions::create()
     ->withDomain( 'app.example.com' )
     ->withSameSite( 'Strict' ); // By default, it's 'Lax'
 
-$manager->save( $session, $options );
+$session = $sessionManager->save( $session, $options );
 ```
 
 ### Expired sessions
@@ -128,11 +123,11 @@ This library lets you to decide _when_ and _what_ to do with expired sessions. F
 For instance, when a user logs in:
 ```php
 // Deleting
-$count = $manager->deleteExpired();
+$count = $sessionManager->deleteExpired();
 log( $count . ' sessions deleted.' );
 
 // Inactivating
-$count = $manager->inactivateExpired();
+$count = $sessionManager->inactivateExpired();
 log( $count . ' sessions inactivated.' );
 ```
 
@@ -140,10 +135,10 @@ log( $count . ' sessions inactivated.' );
 
 ```php
 // Deleting when getting the current session
-$session = $manager->getCurrent( Cleaning::DELETE ) ?? $manager->create();
+$session = $sessionManager->getCurrent( Cleaning::DELETE ) ?? $sessionManager->create();
 
 // Inactivating when getting the current session
-$session = $manager->getCurrent( Cleaning::INACTIVATE ) ?? $manager->create();
+$session = $sessionManager->getCurrent( Cleaning::INACTIVATE ) ?? $sessionManager->create();
 ```
 
 ℹ️ Calling `getCurrent()` without arguments is the same as calling `getCurrent( Cleaning::NONE )`, that does not remove expired sessions.
@@ -164,9 +159,9 @@ $session = $manager->getCurrent( Cleaning::INACTIVATE ) ?? $manager->create();
 ### Recommendations
 
 - Keep your session expiration as short as possible.
-  - ℹ️ Tip: you can define the session expiration when creating a session: `$manager->create( SESSION_EXPIRATION_SECONDS );`
+  - ℹ️ Tip: you can define the session expiration when creating a session: `$sessionManager->create( SESSION_EXPIRATION_SECONDS );`
 - Make sure to regenerate the session id after a user login.
-  - ℹ️ Tip: `$session = $manager->regenerateId( $session->sid );`
+  - ℹ️ Tip: `$session = $sessionManager->regenerateId( $session->sid );`
 - Read [OWASP's Session Management Testing](https://owasp.org/www-project-web-security-testing-guide/latest/4-Web_Application_Security_Testing/06-Session_Management_Testing/) for information about good practices to follow.
 
 
@@ -388,7 +383,7 @@ No, just the session table. The database must be created by your application.
     ```php
     if ( $session->minutesToExpire() <= 5 ) {
         $secondsToPostpone = 15 * 60; // 15 minutes
-        $manager->postpone( $session, $secondsToPostpone );
+        $session = $sessionManager->postpone( $session, $secondsToPostpone );
     }
     // continue...
     ```
@@ -399,35 +394,37 @@ No, just the session table. The database must be created by your application.
     $minutesSinceLastActivity = $session->minutesSinceUpdate( $now );
 
     // Updates the last activity
-    $session->touch( $now );
+    $session = $session->touch( $now );
 
     if ( $minutesSinceLastActivity > 15 ) {
 
         // Performs a logout keeping the session data (see the login ahead)
-        $session->setData( 'is_logged_in', false );
-        $manager->save( $session );
+        $session = $session->setData( 'is_logged_in', false );
+        $sessionManager->save( $session );
 
         // Redirect the user to the login page
         \header( 'Location: /login' );
         die();
     }
 
-    // Later in the login
-    // ...
-    // if ( $credentialsAreCorrect ) {
-    //
-    //     if ( $session->getData( 'user_id' ) == $user->id ) { // Same User as before?
-    //         $session->setData( 'is_logged_in', true ); // Just updates the flag
-    //     } else { // Different user
-    //         $manager->destroy( $session );
-    //         $session = $manager->create( SECONDS_TO_EXPIRE );
-    //
-    //         $session->setData( 'is_logged_in', true );
-    //         $session->setData( 'user_id', $user->id );
-    //         // ...
-    //     }
-    //     $manager->save( $session );
-    // }
+    Later in the login
+    ...
+    if ( $credentialsAreCorrect ) {
+
+        if ( $session->getData( 'user_id' ) == $user->id ) { // Same User as before?
+            $session = session->setData( 'is_logged_in', true ); // Just updates the flag
+        } else { // Different user
+            $sessionManager->destroy( $session );
+            $session = $sessionManager->create( SECONDS_TO_EXPIRE );
+
+            $session = $session
+                ->setData( 'is_logged_in', true )
+                ->setData( 'user_id', $user->id )
+                ;
+            // ...
+        }
+        $sessionManager->save( $session );
+    }
     ```
 
 

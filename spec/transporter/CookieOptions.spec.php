@@ -16,7 +16,7 @@ describe( CookieOptions::class, function(): void {
 
     it( 'has secure false by default', function(): void {
         $options = new CookieOptions();
-        expect( $options->sameSite )->toEqual( 'Lax' );
+        expect( $options->secure )->toBeFalsy();
     } );
 
 
@@ -65,5 +65,40 @@ describe( CookieOptions::class, function(): void {
         expect( $arr['samesite'] )->toEqual( 'Strict' );
         expect( $arr['secure'] )->toEqual( true );
     } );
+
+
+    it( 'is convertible to Set-Cookie string', function(): void {
+
+        $s = CookieOptions::create()
+            ->withDomain( 'foo.com' )
+            ->withPath( '/admin' )
+            ->withExpire( 10 )
+            ->withSameSite( 'Strict' )
+            ->withHttpOnly( true )
+            ->withSecure( true )
+            ->toString()
+            ;
+
+        expect( $s )->toEqual(
+            'Domain=foo.com; Path=/admin; Max-Age=10; SameSite=Strict; HttpOnly; Secure'
+        );
+    } );
+
+
+    it( 'is clonable', function() {
+
+        $options = CookieOptions::create()
+            ->withDomain( 'foo.com' )
+            ->withPath( '/admin' )
+            ->withExpire( 10 )
+            ->withSameSite( 'Strict' )
+            ->withHttpOnly( true )
+            ->withSecure( true );
+
+        $clone = $options->clone();
+
+        expect( $options->toArray( false ) )->toEqual( $clone->toArray( false ) );
+    } );
+
 
 } );
