@@ -4,6 +4,8 @@ declare( strict_types=1 );
 namespace phputil\session;
 
 use function Kahlan\{afterAll, afterEach, beforeEach, describe, it, expect};
+use Kahlan\Plugin\Double;
+
 
 /** @author Thiago Delgado Pinto */
 describe( MySqlSchemaAdapter::class, function(): void {
@@ -76,6 +78,30 @@ describe( MySqlSchemaAdapter::class, function(): void {
         } )->not->toThrow();
 
         expect( $sql )->toContain( $schema->tableEngine );
+    } );
+
+
+    describe( '#migrate', function(): void {
+
+        it( 'throws only SchemaException', function(): void {
+
+            $pdoMock = Double::instance( [
+                'extends' => \PDO::class,
+                'methods' => ['__construct'], // <- important
+                'fakeMethods' => [
+                    'exec' => fn( string $sql, mixed ...$args ) =>  throw new \PDOException( 'Oouch' )
+                ]
+            ] );
+
+            $adapter = new MySqlSchemaAdapter( $pdoMock );
+
+            expect( function() use ( $adapter ): void {
+
+                $adapter->migrate();
+
+            } )->toThrow( new SchemaException() );
+        } );
+
     } );
 
 
